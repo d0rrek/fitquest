@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState } from 'react';
+import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles, Leaf, KeyRound } from 'lucide-react';
+import type { DateKey } from '../../types';
+import { useStore } from '../../lib/store';
+import { useNav } from '../../App';
+import { Button, Chip, Field, Sheet, TextInput } from '../ui';
+import { prepareImage, type PreparedImage } from '../../lib/image';
+import { analyzeMealPhoto, analyzeMenu, hasKey, type MealEstimate, type MenuAnalysis } from '../../lib/ai';
+import { dayTotals } from '../../lib/metrics';
+import { cx, fmt } from '../../lib/util';
+import type { MealDraft } from './MealForm';
+
+export type ScanMode = 'meal' | 'menu';
+
+export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boolean; mode: ScanMode; onClose: () => void; date: DateKey; onResult: (d: MealDraft) => void }) {
+  const { state } = useStore();
+  const { go } = useNav();
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
+  const [image, setImage] = useState<PreparedImage | null>(null);
+  const [hint, setHint] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [meal, setMeal] = useState<MealEstimate | null>(null);
+  const [excluded, setExcluded] = useState<Set<number>>(new Set());
+  const [menu, setMenu] = useState<MenuAnalysis | null>(null);
+  const keyOk = hasKey(state.ai);
+
+  useEffect(() => {
+    if (!open) {
+      setImage(null);
+      setHint('');
+      setMeal(null);
+      setMenu(null);
+      setError('');
+      setExcluded(new Set());
+      setLoading(false);
+    }
+  }, [open]);
+
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    setError('');
+    setMeal(null);
+    setMenu(null);
+    try {
+      setImage(await prepareImage(file, mode === 'menu' ? 1600 : 1280));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const analyze = async () => {
+    if (!image) return;
+    setLoading(true);
+    setError('');
+    try {
+      if (mode === 'meal') {
+        setMeal(await analyzeMealPhoto(state.ai, image, hint));
+        setExcluded(new Set());
+      } else {
+        const t = dayTotals(state, date);
+        const remaining = {
+          kcal: Math.max(0, state.goals.kcal - t.kcal),
+          protein: Math.max(0, state.goals.protein - t.protein),
+          carbs: Math.max(0, state.goals.carbs - t.carbs),
+          fat: Math.max(0, state.goals.fat - t.fat),
+        };
+        setMenu(await analyzeMenu(state.ai, image, { remaining, diet: state.profile.diet, hint }));
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const includedItems = meal ? meal.items.filter((_, i) => !excluded.has(i)) : [];
+  const total = meal
+    ? meal.items.length
+      ? includedItems.reduce((a, i) => ({ kcal: a.kcal + i.kcal, protein: a.protein + i.protein, carbs: a.carbs + i.carbs, fat: a.fat + i.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 })
+      : meal.total
+    : null;
+
+  const title = mode === 'meal' ? 'Mahlzeit scannen' : 'Speisekarte scannen';
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div className="space-y-4">
+        {!keyOk && (
+          <div className="rounded-2xl border border-warn/30 bg-warn/10 p-4 text-sm">
+            <p className="flex items-center gap-2 font-semibold text-warn">
+              <KeyRound size={16} /> Kein API-Key hinterlegt
+            </p>
+            <p className="mt-1 text-mute">Für die Foto-Analyse brauchst du einen eigenen Claude- oder OpenAI-Key. Er bleibt nur auf diesem Gerät.</p>
+            <Button
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                onClose();
+                go('settings');
+              }}
+            >
+              Zu den Einstellungen
+            </Button>
+          </div>
+        )}
+
+        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => {
+            onFile(e.target.files?.[0] ?? undefined);
+            e.target.value = '';
+          }} />
+        <input ref={galRef} type="file" accept="image/*" className="hidden" onChange={(e) => {
+            onFile(e.target.files?.[0] ?? undefined);
+            e.target.value = '';
+          }} />
+
+        {!image ? (
+          <div className="grid grid-cols-2 gap-3">
+            <button onClick={() => camRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-accent/40 bg-accent/5 text-accent active:scale-[0.98]">
+              <Camera size={36} />
+              <span className="font-semibold">Kamera</span>
+            </button>
+            <button onClick={() => galRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-line bg-card2 text-mute active:scale-[0.98]">
+              <ImagePlus size={36} />
+              <span className="font-semibold">Galerie</span>
+            </button>
+          </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-3xl">
+            <img src={image.dataUrl} alt="Ausgewähltes Foto" className="max-h-72 w-full object-cover" />
+            <button onClick={() => setImage(null)} className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold backdrop-blur">
+              <RotateCcw size={14} /> Neu
+            </button>
+          </div>
+        )}
+
+        {image && !meal && !menu && (
+          <>
+            <Field label="Zusatzinfo (optional)" hint={mode === 'meal' ? 'Hilft der KI: Mengen, Zutaten, Marke …' : 'z. B. „Ich will unter 700 kcal bleiben“'}>
+              <TextInput value={hint} onChange={(e) => setHint(e.target.value)} placeholder={mode === 'meal' ? 'z. B. 200 g Tofu, 1 TL Öl' : 'z. B. scharf ist ok'} />
+            </Field>
+            <Button variant="primary" size="lg" className="w-full" onClick={analyze} disabled={loading || !keyOk} icon={loading ? <Loader2 className="animate-spin" size={20} /> : <Sparkles size={20} />}>
+              {loading ? 'KI analysiert …' : 'Mit KI analysieren'}
+            </Button>
+          </>
+        )}
+
+        {error && <p className="rounded-2xl bg-bad/10 px-4 py-3 text-sm text-[#ff8b8b]">{error}</p>}
+
+        {/* Ergebnis Mahlzeit */}
+        {meal && total && (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-lg font-bold">{meal.name}</p>
+                <p className="text-xs text-mute">Sicherheit: {meal.confidence}</p>
+              </div>
+              <Chip color="var(--color-kcal)">{fmt(total.kcal)} kcal</Chip>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                ['Protein', total.protein, 'var(--color-protein)'],
+                ['KH', total.carbs, 'var(--color-carbs)'],
+                ['Fett', total.fat, 'var(--color-fat)'],
+              ].map(([l, v, c]) => (
+                <div key={l as string} className="rounded-2xl bg-card2 p-2.5">
+                  <p className="tabular text-lg font-bold" style={{ color: c as string }}>
+                    {fmt(v as number)} g
+                  </p>
+                  <p className="text-[11px] text-mute">{l}</p>
+                </div>
+              ))}
+            </div>
+            {meal.items.length > 0 && (
+              <ul className="space-y-1.5">
+                {meal.items.map((it, i) => {
+                  const off = excluded.has(i);
+                  return (
+                    <li key={i}>
+                      <button
+                        onClick={() => {
+                          const n = new Set(excluded);
+                          if (off) n.delete(i);
+                          else n.add(i);
+                          setExcluded(n);
+                        }}
+                        className={cx('flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm', off ? 'bg-card2/40 text-faint line-through' : 'bg-card2')}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{it.name}</span>
+                          <span className="block text-xs text-faint">{it.amount}</span>
+                        </span>
+                        <span className="tabular shrink-0 text-xs text-mute">
+                          {fmt(it.kcal)} kcal · {fmt(it.protein)} g P
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {meal.items.length > 1 && <p className="text-[11px] text-faint">Tippe eine Zutat an, um sie aus der Summe zu nehmen.</p>}
+            {meal.notes && <p className="text-xs text-mute">💡 {meal.notes}</p>}
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                onResult({ name: meal.name, ...total, source: 'foto', note: includedItems.map((i) => `${i.name} (${i.amount})`).join(', ') });
+              }}
+            >
+              Prüfen & speichern
+            </Button>
+          </div>
+        )}
+
+        {/* Ergebnis Speisekarte */}
+        {menu && (
+          <div className="space-y-3">
+            {menu.summary && <p className="rounded-2xl bg-accent/10 px-4 py-3 text-sm text-ink">✨ {menu.summary}</p>}
+            {menu.dishes.map((d, i) => (
+              <button
+                key={i}
+                onClick={() => onResult({ name: d.name, kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat, source: 'speisekarte', note: d.tweak || undefined })}
+                className="w-full rounded-2xl border border-line bg-card2 p-3.5 text-left active:scale-[0.99]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold">{d.name}</p>
+                  <span className={cx('tabular shrink-0 rounded-lg px-2 py-0.5 text-sm font-bold', d.fit_score >= 8 ? 'bg-accent text-black' : d.fit_score >= 5 ? 'bg-card3 text-ink' : 'bg-bad/20 text-[#ff8b8b]')}>{d.fit_score}/10</span>
+                </div>
+                {d.description && <p className="mt-0.5 text-xs text-faint">{d.description}</p>}
+                <p className="tabular mt-2 text-xs text-mute">
+                  {fmt(d.kcal)} kcal · {fmt(d.protein)} g P · {fmt(d.carbs)} g KH · {fmt(d.fat)} g F
+                </p>
+                <p className="mt-1 text-xs text-mute">{d.reason}</p>
+                {d.tweak && <p className="mt-1 text-xs text-accent">Tipp: {d.tweak}</p>}
+                <div className="mt-2 flex gap-1.5">
+                  {d.vegan ? (
+                    <Chip color="var(--color-good)">
+                      <Leaf size={11} /> vegan
+                    </Chip>
+                  ) : d.vegetarian ? (
+                    <Chip color="var(--color-good)">vegetarisch</Chip>
+                  ) : (
+                    <Chip color="var(--color-warn)">nicht vegetarisch</Chip>
+                  )}
+                </div>
+              </button>
+            ))}
+            <p className="text-center text-[11px] text-faint">Gericht antippen → Werte prüfen → speichern</p>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
