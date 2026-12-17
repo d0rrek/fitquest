@@ -16,7 +16,7 @@ import Settings from './pages/Settings';
 // ---------------------------------------------------------------------------
 // Navigation (Tab + optionale Absicht, z. B. "Foto-Scanner öffnen")
 // ---------------------------------------------------------------------------
-export type Intent = 'scan-meal' | 'scan-menu' | 'add-meal' | 'start-workout' | 'health-import' | null;
+export type Intent = 'scan-meal' | 'scan-menu' | 'text-meal' | 'add-meal' | 'start-workout' | 'health-import' | null;
 interface Nav {
   tab: Tab;
   go: (tab: Tab, intent?: Intent) => void;

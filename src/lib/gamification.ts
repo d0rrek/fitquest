@@ -65,7 +65,7 @@ export interface Unlock {
 }
 export const UNLOCKS: Unlock[] = [
   { level: 2, id: 'shoes', name: 'Neon-Sneaker', description: 'Leuchtende Sohlen' },
-  { level: 3, id: 'shirt', name: 'Performance-Shirt', description: 'Shirt in Akzentfarbe' },
+  { level: 3, id: 'shirt', name: 'Performance-Shirt', description: 'Neon-Streifen am Shirt' },
   { level: 4, id: 'wristbands', name: 'Schweißbänder', description: 'Für harte Sätze' },
   { level: 6, id: 'headband', name: 'Stirnband', description: 'Fokus-Modus an' },
   { level: 8, id: 'tank', name: 'Athleten-Tanktop', description: 'Zeigt die Arme' },

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Check, ChevronRight, ClipboardPaste, Dumbbell, Flame, Footprints, Moon, Pill, Shield, Sparkles, Swords, Target, Trophy, Zap } from 'lucide-react';
+import { Check, ChevronRight, ClipboardPaste, Dumbbell, Flame, Footprints, Palette, Moon, Pill, Shield, Sparkles, Swords, Target, Trophy, Zap } from 'lucide-react';
 import type { Shift } from '../types';
 import { useStore, useGame } from '../lib/store';
 import { useNav } from '../App';
-import { SKIN_TONES } from '../components/skinTones';
+import { getLook } from '../components/avatarLook';
+import { AvatarEditor } from '../components/AvatarEditor';
 const Avatar3D = lazy(() => import('../components/Avatar3D'));
 import { Button, Card, Chip, ProgressBar, Ring, Segmented } from '../components/ui';
 import { HealthSheet, importFromClipboard } from '../components/HealthSheet';
@@ -34,6 +35,7 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
   const { go } = useNav();
   const toast = useToast();
   const [healthOpen, setHealthOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const shift = shiftFor(state, today);
   const day = getDay(state, today);
@@ -103,7 +105,7 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
       {/* Avatar */}
       <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line/70 bg-[radial-gradient(ellipse_at_50%_35%,#1d2a12_0%,#121417_55%,#0e0f12_100%)]">
         <Suspense fallback={<div className="flex h-80 w-full items-center justify-center text-sm text-faint">Avatar lädt …</div>}>
-          <Avatar3D params={params} skinTone={SKIN_TONES[state.settings.avatarSkin] ?? SKIN_TONES[1]} flexSignal={flexSignal} className="h-80 w-full" />
+          <Avatar3D params={params} look={getLook(state.settings)} flexSignal={flexSignal} className="h-80 w-full" />
         </Suspense>
         <div className="pointer-events-none absolute left-4 top-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-mute">Level</p>
@@ -115,6 +117,13 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
             <Shield size={12} /> {AURA_LABEL[params.aura].split(' (')[0]}
           </Chip>
           <Chip>{params.unlocks.length} Unlocks</Chip>
+          <button
+            type="button"
+            onClick={() => setEditorOpen(true)}
+            className="pointer-events-auto mt-1 flex h-10 items-center gap-1.5 rounded-full bg-black/55 px-3 text-xs font-semibold text-ink backdrop-blur active:scale-95"
+          >
+            <Palette size={15} className="text-accent" /> Anpassen
+          </button>
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-4 pt-10">
           <div className="mb-1.5 flex items-baseline justify-between text-xs">
@@ -352,6 +361,7 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
       )}
 
       <HealthSheet open={healthOpen} onClose={() => setHealthOpen(false)} date={today} />
+      <AvatarEditor open={editorOpen} onClose={() => setEditorOpen(false)} />
     </div>
   );
 }

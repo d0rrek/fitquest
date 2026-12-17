@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { Apple, Calculator, Copy, Download, Eye, EyeOff, HardDrive, KeyRound, Loader2, Pill, Plus, Smartphone, Target, Trash2, Upload, User, Wand2, Clock, Dumbbell } from 'lucide-react';
+import { Apple, Calculator, Copy, Download, Eye, EyeOff, HardDrive, KeyRound, Loader2, Pill, Plus, Smartphone, Target, Trash2, Upload, User, Wand2, Clock, Dumbbell, Palette } from 'lucide-react';
 import type { AIProvider, Shift, Supplement } from '../types';
 import { useStore } from '../lib/store';
 import { useToast } from '../components/Toast';
 import { Button, Card, Field, NumberInput, PageHeader, Segmented, Sheet, TextInput, Toggle, inputClass } from '../components/ui';
 import { HealthSheet } from '../components/HealthSheet';
-import { SKIN_TONES } from '../components/skinTones';
+import { AvatarEditor } from '../components/AvatarEditor';
 import { ANTHROPIC_MODELS } from '../data/defaults';
 import { createDefaultState } from '../data/defaults';
 import { exportBackup, parseBackup } from '../lib/storage';
@@ -38,6 +38,7 @@ export default function Settings() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetText, setResetText] = useState('');
   const [includeKeys, setIncludeKeys] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const p = state.profile;
@@ -131,20 +132,9 @@ export default function Settings() {
               ]}
             />
           </Field>
-          <Field label="Avatar-Hautton">
-            <div className="flex gap-3">
-              {SKIN_TONES.map((c, i) => (
-                <button
-                  key={c}
-                  aria-label={`Hautton ${i + 1}`}
-                  aria-pressed={state.settings.avatarSkin === i}
-                  onClick={() => update((d) => void (d.settings.avatarSkin = i))}
-                  className={cx('h-10 w-10 rounded-full border-2 transition', state.settings.avatarSkin === i ? 'scale-110 border-accent' : 'border-transparent')}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-          </Field>
+          <Button className="w-full" onClick={() => setAvatarOpen(true)} icon={<Palette size={18} className="text-accent" />}>
+            Avatar-Aussehen anpassen
+          </Button>
         </div>
       </Card>
 
@@ -456,6 +446,7 @@ export default function Settings() {
         <p className="mb-3 text-sm text-mute">Mahlzeiten, Workouts, XP, Einstellungen und API-Keys werden von diesem Gerät entfernt. Erstelle vorher ein Backup. Tippe zur Bestätigung LÖSCHEN.</p>
         <TextInput value={resetText} onChange={(e) => setResetText(e.target.value)} placeholder="LÖSCHEN" autoCapitalize="characters" />
       </Sheet>
+      <AvatarEditor open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </div>
   );
 }

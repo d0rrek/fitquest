@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { AvatarParams } from '../lib/gamification';
+import type { AvatarLook } from '../types';
 
 
 const ACCENT = new THREE.Color('#c6ff3a');
@@ -51,32 +52,190 @@ function gradientTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** Kopf-Mittelpunkt (Schädel) relativ zur Kopf-Gruppe und Schädel-Skalierung. */
+const SKULL_Y = 0.12;
+const SKULL_SCALE = new THREE.Vector3(0.95, 1.08, 1);
+
+function add(parent: THREE.Object3D, mesh: THREE.Mesh, x = 0, y = 0, z = 0) {
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function buildFace(head: THREE.Group, look: AvatarLook, skin: THREE.Material) {
+  const white = std('#f4f1ea', { roughness: 0.3 });
+  const iris = std(look.eyeColor, { roughness: 0.3 });
+  const dark = new THREE.MeshBasicMaterial({ color: '#0b0c0e' });
+  for (const x of [-0.055, 0.055]) {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), white), x, 0.13, 0.142).scale.set(1, 0.9, 0.55);
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.0135, 12, 8), iris), x, 0.13, 0.152).scale.set(1, 1, 0.45);
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), dark), x, 0.13, 0.1575).scale.set(1, 1, 0.4);
+    // Augenbrauen in Haarfarbe
+    const brow = add(head, new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.009, 0.012), std(look.hairColor, { roughness: 0.9 })), x, 0.163, 0.15);
+    brow.rotation.z = x > 0 ? -0.12 : 0.12;
+    brow.rotation.y = x > 0 ? 0.25 : -0.25;
+  }
+  // Nase
+  add(head, new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), skin), 0, 0.098, 0.163).scale.set(0.8, 1.05, 0.9);
+  // Mund (leichtes Lächeln)
+  const arc = Math.PI * 0.55;
+  const mouthZ = look.beard === 'voll' ? 0.183 : look.beard === 'kurz' ? 0.172 : look.beard === 'stoppeln' ? 0.164 : 0.149;
+  const mouth = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0045, 6, 14, arc), std('#7a3b34', { roughness: 0.6 })), 0, 0.075, mouthZ);
+  mouth.rotation.z = Math.PI + (Math.PI - arc) / 2;
+  // Ohren
+  for (const x of [-1, 1]) add(head, new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), skin), x * 0.15, 0.115, 0).scale.set(0.45, 1, 0.75);
+}
+
+/** Kugelschale um den Schädel (für Haare/Bart). theta: 0 = oben. phi: 0..π = vordere Hälfte. */
+function shell(radius: number, mat: THREE.Material, thetaStart: number, thetaLength: number, phiStart = 0, phiLength = Math.PI * 2) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 18, phiStart, phiLength, thetaStart, thetaLength), mat);
+  m.position.y = SKULL_Y;
+  m.scale.copy(SKULL_SCALE);
+  m.castShadow = true;
+  return m;
+}
+
+function hairCap(radius: number, mat: THREE.Material, coverage: number, tilt: number) {
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI * coverage), mat);
+  cap.position.set(0, 0.135, -0.012);
+  cap.scale.set(0.97, 1.1, 1.02);
+  cap.rotation.x = tilt;
+  cap.castShadow = true;
+  return cap;
+}
+
+function buildHair(head: THREE.Group, look: AvatarLook, hair: THREE.Material, stubble: THREE.Material) {
+  const style = look.hairStyle;
+  if (style === 'glatze') return;
+  if (style === 'buzz' || style === 'undercut') head.add(hairCap(0.1625, stubble, 0.47, -0.3));
+  if (style === 'buzz') return;
+  if (style === 'undercut') {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.135, 24, 14), hair), 0, 0.245, 0.015).scale.set(1, 0.5, 1.15);
+    return;
+  }
+  if (style === 'locken') {
+    head.add(hairCap(0.168, hair, 0.45, -0.2));
+    // Locken: kleine Kugeln auf der oberen Kopfhälfte (vorne über der Stirn höher)
+    const curl = new THREE.SphereGeometry(0.042, 12, 10);
+    for (let ring = 0; ring < 3; ring++) {
+      const theta = 0.12 * Math.PI + ring * 0.13 * Math.PI;
+      const n = 6 + ring * 4;
+      for (let i = 0; i < n; i++) {
+        const phi = (i / n) * Math.PI * 2 + ring * 0.4;
+        const front = Math.sin(phi) > 0.55 && ring === 2; // Gesicht freilassen
+        if (front) continue;
+        const r = 0.172;
+        const c = new THREE.Mesh(curl, hair);
+        c.position.set(-r * Math.cos(phi) * Math.sin(theta) * SKULL_SCALE.x, SKULL_Y + r * Math.cos(theta) * SKULL_SCALE.y, r * Math.sin(phi) * Math.sin(theta));
+        c.castShadow = true;
+        head.add(c);
+      }
+    }
+    return;
+  }
+  // Basis für alle übrigen Frisuren
+  const longish = style === 'mittel' || style === 'lang';
+  head.add(hairCap(longish ? 0.172 : 0.166, hair, longish ? 0.5 : 0.43, longish ? -0.18 : -0.25));
+  if (style === 'scheitel') {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.11, 22, 14), hair), 0.035, 0.262, 0.03).scale.set(1.25, 0.48, 1.2);
+  }
+  if (longish) {
+    // Hinterkopf & Seiten
+    add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.06, 6, 16), hair), 0, 0.07, -0.065).scale.set(1.12, 1, 0.75);
+    for (const x of [-1, 1]) add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.07, 6, 10), hair), x * 0.145, 0.075, 0.01);
+  }
+  if (style === 'lang') {
+    const back = add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.26, 6, 16), hair), 0, -0.1, -0.085);
+    back.scale.set(1.05, 1, 0.5);
+    back.castShadow = true;
+    for (const x of [-1, 1]) {
+      const strand = add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.2, 6, 10), hair), x * 0.14, -0.04, 0.0);
+      strand.rotation.z = x * -0.08;
+    }
+  }
+  if (style === 'zopf') {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), hair), 0, 0.16, -0.175);
+    const tail = add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.2, 6, 10), hair), 0, 0.02, -0.2);
+    tail.rotation.x = 0.18;
+    tail.castShadow = true;
+  }
+  if (style === 'dutt') {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.072, 18, 14), hair), 0, 0.275, -0.085).castShadow = true;
+  }
+}
+
+function buildBeard(head: THREE.Group, look: AvatarLook, hair: THREE.Material, stubble: THREE.Material) {
+  const b = look.beard;
+  if (b === 'keiner') return;
+  if (b === 'stoppeln') head.add(shell(0.1615, stubble, Math.PI * 0.56, Math.PI * 0.38, 0, Math.PI));
+  if (b === 'kurz') head.add(shell(0.167, hair, Math.PI * 0.56, Math.PI * 0.4, 0, Math.PI));
+  if (b === 'voll') {
+    head.add(shell(0.176, hair, Math.PI * 0.52, Math.PI * 0.46, 0, Math.PI));
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), hair), 0, -0.02, 0.085).scale.set(1.15, 0.95, 0.85);
+  }
+  if (b === 'schnurrbart' || b === 'kinnbart' || b === 'kurz' || b === 'voll') {
+    const z = b === 'voll' ? 0.18 : b === 'kurz' ? 0.17 : 0.158;
+    for (const x of [-1, 1]) {
+      const half = add(head, new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.028, 4, 8), hair), x * 0.019, 0.083, z);
+      half.rotation.z = Math.PI / 2 + x * 0.3;
+    }
+  }
+  if (b === 'kinnbart') {
+    add(head, new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), hair), 0, 0.012, 0.132).scale.set(1, 1.35, 0.7);
+  }
+}
+
+function buildGlasses(head: THREE.Group, look: AvatarLook) {
+  if (look.glasses === 'keine') return;
+  const frame = std('#16181d', { roughness: 0.35, metalness: 0.6 });
+  const lens = new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.1 });
+  const round = look.glasses === 'rund';
+  for (const x of [-0.056, 0.056]) {
+    const rim = round ? new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0055, 8, 28), frame) : new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 6, 4), frame);
+    if (!round) {
+      rim.rotation.z = Math.PI / 4;
+      rim.scale.set(1.08, 0.78, 1);
+    }
+    add(head, rim, x, 0.13, 0.166);
+    const glass = add(head, new THREE.Mesh(new THREE.CircleGeometry(round ? 0.029 : 0.033, 20), lens), x, 0.13, 0.165);
+    if (!round) glass.scale.set(1.05, 0.75, 1);
+  }
+  const bridge = add(head, new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 6), frame), 0, 0.135, 0.168);
+  bridge.rotation.z = Math.PI / 2;
+  for (const x of [-1, 1]) add(head, new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.16), frame), x * 0.149, 0.135, 0.08);
+}
+
 /** Baut einen stilisierten Avatar aus Primitiven. Proportionen & Ausrüstung hängen von den Fortschritts-Parametern ab. */
-function buildAvatar(p: AvatarParams, skinTone: string): Rig {
-  const has = (id: string) => p.unlocks.includes(id);
+function buildAvatar(p: AvatarParams, look: AvatarLook, hideGear = false): Rig {
+  const has = (id: string) => !hideGear && p.unlocks.includes(id);
   const m = p.muscle;
   const lean = p.leanness;
   const posture = p.posture;
   const gold = has('gold');
 
-  const skin = std(skinTone, { roughness: 0.65 });
-  const shirtColor = has('tank') ? '#14171c' : has('shirt') ? '#6f8f1f' : '#4b5563';
-  const shirt = std(shirtColor, { roughness: 0.8 });
+  const skin = std(look.skin, { roughness: 0.65 });
+  const shirt = std(look.shirtColor, { roughness: 0.8 });
   const trim = std(ACCENT, { emissive: ACCENT, emissiveIntensity: 0.35, roughness: 0.4 });
   const shorts = std('#111827', { roughness: 0.85 });
   const shoe = std('#e5e7eb', { roughness: 0.5 });
   const sole = has('shoes') ? std(ACCENT, { emissive: ACCENT, emissiveIntensity: 0.9 }) : std('#374151');
-  const hair = std('#1f1a17', { roughness: 0.9 });
-  const eye = new THREE.MeshBasicMaterial({ color: '#0b0c0e' });
+  const hair = std(look.hairColor, { roughness: 0.9 });
+  // kurz rasiert: Haarfarbe mit Hautton gemischt
+  const stubble = std(new THREE.Color(look.hairColor).lerp(new THREE.Color(look.skin), 0.5), { roughness: 0.95 });
+  // Bartstoppeln noch heller, damit sie sich klar vom kurzen Bart unterscheiden
+  const beardStubble = std(new THREE.Color(look.hairColor).lerp(new THREE.Color(look.skin), 0.72), { roughness: 1 });
   const armor = gold
     ? std(GOLD, { metalness: 0.9, roughness: 0.25, emissive: GOLD, emissiveIntensity: 0.15 })
     : std('#8a94a6', { metalness: 0.85, roughness: 0.3 });
 
-  const shoulderW = 1 + 0.3 * m;
-  const armS = 1 + 0.45 * m;
-  const chestD = 1 + 0.25 * m;
-  const legS = 1 + 0.25 * m;
-  const waist = 1.14 - 0.2 * lean - 0.04 * m;
+  const bf = look.build === 'schmal' ? 0.91 : look.build === 'breit' ? 1.09 : 1;
+  const curvy = look.figure === 'kurvig';
+  const shoulderW = (1 + 0.3 * m) * bf * (curvy ? 0.95 : 1);
+  const armS = (1 + 0.45 * m) * bf;
+  const chestD = (1 + 0.25 * m) * bf;
+  const legS = (1 + 0.25 * m) * bf * (curvy ? 1.08 : 1);
+  const waist = (1.14 - 0.2 * lean - 0.04 * m) * (look.build === 'breit' ? 1.1 : look.build === 'schmal' ? 0.92 : 1);
+  const hipW = waist * (curvy ? 1.2 : 1);
 
   const root = new THREE.Group();
 
@@ -85,14 +244,14 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
   hips.position.y = 0.95;
   root.add(hips);
   const pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), shorts);
-  pelvis.scale.set(0.2 * waist, 0.13, 0.15 * waist);
+  pelvis.scale.set(0.2 * hipW, 0.13, 0.15 * hipW);
   hips.add(pelvis);
 
   // Wirbelsäule (Haltung = Vorneigung)
   const spine = new THREE.Group();
   spine.position.y = 0.06;
   hips.add(spine);
-  const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * shoulderW * 0.92, 0.22 * waist, 0.34, 24), has('tank') || has('shirt') ? shirt : shirt);
+  const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * shoulderW * 0.92 * (curvy ? 0.94 : 1), 0.22 * hipW * (curvy ? 0.92 : 1), 0.34, 24), shirt);
   abdomen.position.y = 0.15;
   abdomen.scale.z = 0.78 * (1 + 0.15 * (1 - lean));
   spine.add(abdomen);
@@ -105,6 +264,23 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
   chest.scale.set(0.27 * shoulderW, 0.2, 0.16 * chestD);
   chest.castShadow = true;
   spine.add(chest);
+  if (curvy) {
+    for (const x of [-0.075, 0.075]) {
+      const bust = new THREE.Mesh(new THREE.SphereGeometry(0.072 * bf, 18, 14), shirt);
+      bust.position.set(x * shoulderW, 0.35, 0.1 * chestD);
+      bust.scale.set(1, 0.9, 0.85);
+      spine.add(bust);
+    }
+  }
+  if (has('shirt')) {
+    // Performance-Shirt: Neon-Seitenstreifen
+    for (const side of [-1, 1]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.42, 0.05), trim);
+      stripe.position.set(side * 0.2 * shoulderW * 0.97, 0.28, 0);
+      stripe.rotation.z = side * 0.12;
+      spine.add(stripe);
+    }
+  }
   // Trim-Linie am Shirt
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 8, 24), trim);
   collar.position.set(0, 0.555, 0.0);
@@ -114,7 +290,7 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
   if (has('chest')) {
     const plate = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.55), armor);
     plate.position.set(0, 0.33, 0.015);
-    plate.scale.set(0.29 * shoulderW, 0.26, 0.18 * chestD);
+    plate.scale.set(0.29 * shoulderW, 0.26, (curvy ? 0.2 : 0.18) * chestD);
     plate.rotation.x = -Math.PI * 0.08;
     spine.add(plate);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), std(gold ? CYAN : ACCENT, { emissive: gold ? CYAN : ACCENT, emissiveIntensity: 1 }));
@@ -134,17 +310,10 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
   skull.position.y = 0.12;
   skull.castShadow = true;
   head.add(skull);
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), hair);
-  hairCap.position.set(0, 0.135, -0.012);
-  hairCap.scale.set(0.97, 1.1, 1.02);
-  hairCap.rotation.x = -0.25;
-  head.add(hairCap);
-  for (const x of [-0.055, 0.055]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), eye);
-    e.position.set(x, 0.13, 0.148);
-    e.scale.set(1, 1.25, 0.6);
-    head.add(e);
-  }
+  buildFace(head, look, skin);
+  buildHair(head, look, hair, stubble);
+  buildBeard(head, look, hair, beardStubble);
+  buildGlasses(head, look);
   if (has('headband')) {
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.018, 8, 32), trim);
     band.position.y = 0.19;
@@ -184,6 +353,11 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
       const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * armS, 0.06 * armS, 0.12, 16), shirt);
       sleeve.position.y = -0.05;
       shoulder.add(sleeve);
+      if (has('shirt')) {
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.0615 * armS, 0.0615 * armS, 0.015, 16), trim);
+        cuff.position.y = -0.105;
+        shoulder.add(cuff);
+      }
     }
     const elbow = new THREE.Group();
     elbow.position.y = -0.32;
@@ -208,7 +382,7 @@ function buildAvatar(p: AvatarParams, skinTone: string): Rig {
   // Beine
   for (const side of [1, -1] as const) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.11 * waist, -0.04, 0);
+    hip.position.set(side * 0.11 * hipW, -0.04, 0);
     hips.add(hip);
     const shortLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * legS, 0.085 * legS, 0.2, 16), shorts);
     shortLeg.position.y = -0.08;
@@ -317,9 +491,30 @@ function disposeObject(obj: THREE.Object3D) {
   });
 }
 
-export default function Avatar3D({ params, skinTone, flexSignal = 0, className }: { params: AvatarParams; skinTone: string; flexSignal?: number; className?: string }) {
+export type AvatarFraming = 'body' | 'face';
+
+const FRAMING: Record<AvatarFraming, { cam: [number, number, number]; target: [number, number, number] }> = {
+  body: { cam: [0, 1.15, 4.7], target: [0, 0.92, 0] },
+  face: { cam: [0, 1.8, 1.9], target: [0, 1.74, 0] },
+};
+
+export default function Avatar3D({
+  params,
+  look,
+  hideGear = false,
+  framing = 'body',
+  flexSignal = 0,
+  className,
+}: {
+  params: AvatarParams;
+  look: AvatarLook;
+  hideGear?: boolean;
+  framing?: AvatarFraming;
+  flexSignal?: number;
+  className?: string;
+}) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<{ scene: THREE.Scene; rig: Rig | null; flexUntil: number } | null>(null);
+  const sceneRef = useRef<{ scene: THREE.Scene; rig: Rig | null; flexUntil: number; camera: THREE.PerspectiveCamera; controls: OrbitControls } | null>(null);
   const [failed, setFailed] = useState(false);
 
   // Einmalig: Renderer, Szene, Kamera, Steuerung
@@ -396,7 +591,7 @@ export default function Avatar3D({ params, skinTone, flexSignal = 0, className }
       idleTimer = setTimeout(() => (controls.autoRotate = true), 4000);
     });
 
-    const state = { scene, rig: null as Rig | null, flexUntil: 0 };
+    const state = { scene, rig: null as Rig | null, flexUntil: 0, camera, controls };
     sceneRef.current = state;
 
     // Tippen = Flex-Pose
@@ -501,7 +696,7 @@ export default function Avatar3D({ params, skinTone, flexSignal = 0, className }
   }, []);
 
   // Avatar neu aufbauen, wenn sich Fortschritt/Unlocks ändern
-  const key = JSON.stringify({ ...params, muscle: params.muscle.toFixed(2), leanness: params.leanness.toFixed(2), posture: params.posture.toFixed(2), skinTone });
+  const key = JSON.stringify({ ...params, muscle: params.muscle.toFixed(2), leanness: params.leanness.toFixed(2), posture: params.posture.toFixed(2), look, hideGear });
   useEffect(() => {
     const s = sceneRef.current;
     if (!s) return;
@@ -509,11 +704,21 @@ export default function Avatar3D({ params, skinTone, flexSignal = 0, className }
       s.scene.remove(s.rig.root);
       disposeObject(s.rig.root);
     }
-    const rig = buildAvatar(params, skinTone);
+    const rig = buildAvatar(params, look, hideGear);
     s.scene.add(rig.root);
     s.rig = rig;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // Kamera: Ganzkörper oder Gesicht
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const f = FRAMING[framing];
+    s.camera.position.set(...f.cam);
+    s.controls.target.set(...f.target);
+    s.controls.update();
+  }, [framing]);
 
   // Externes Signal (z. B. Level-Up) → Flex
   useEffect(() => {

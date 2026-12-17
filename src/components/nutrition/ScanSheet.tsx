@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles, Leaf, KeyRound } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles, Leaf, KeyRound, Mic, Square } from 'lucide-react';
 import type { DateKey } from '../../types';
 import { useStore } from '../../lib/store';
 import { useNav } from '../../App';
 import { Button, Chip, Field, Sheet, TextInput } from '../ui';
 import { prepareImage, type PreparedImage } from '../../lib/image';
-import { analyzeMealPhoto, analyzeMenu, hasKey, type MealEstimate, type MenuAnalysis } from '../../lib/ai';
+import { analyzeMealPhoto, analyzeMealText, analyzeMenu, hasKey, type MealEstimate, type MenuAnalysis } from '../../lib/ai';
 import { dayTotals } from '../../lib/metrics';
 import { cx, fmt } from '../../lib/util';
+import { useSpeechInput } from '../../lib/speech';
 import type { MealDraft } from './MealForm';
 
-export type ScanMode = 'meal' | 'menu';
+export type ScanMode = 'meal' | 'menu' | 'text';
 
 export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boolean; mode: ScanMode; onClose: () => void; date: DateKey; onResult: (d: MealDraft) => void }) {
   const { state } = useStore();
@@ -24,12 +25,17 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
   const [meal, setMeal] = useState<MealEstimate | null>(null);
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [menu, setMenu] = useState<MenuAnalysis | null>(null);
+  const [text, setText] = useState('');
+  const speech = useSpeechInput(setText);
   const keyOk = hasKey(state.ai);
+  const isText = mode === 'text';
 
   useEffect(() => {
     if (!open) {
       setImage(null);
       setHint('');
+      setText('');
+      speech.stop();
       setMeal(null);
       setMenu(null);
       setError('');
@@ -51,14 +57,18 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
   };
 
   const analyze = async () => {
-    if (!image) return;
+    if (isText ? !text.trim() : !image) return;
+    speech.stop();
     setLoading(true);
     setError('');
     try {
-      if (mode === 'meal') {
+      if (isText) {
+        setMeal(await analyzeMealText(state.ai, text));
+        setExcluded(new Set());
+      } else if (mode === 'meal' && image) {
         setMeal(await analyzeMealPhoto(state.ai, image, hint));
         setExcluded(new Set());
-      } else {
+      } else if (image) {
         const t = dayTotals(state, date);
         const remaining = {
           kcal: Math.max(0, state.goals.kcal - t.kcal),
@@ -82,7 +92,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
       : meal.total
     : null;
 
-  const title = mode === 'meal' ? 'Mahlzeit scannen' : 'Speisekarte scannen';
+  const title = isText ? 'Essen beschreiben' : mode === 'meal' ? 'Mahlzeit scannen' : 'Speisekarte scannen';
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -92,7 +102,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
             <p className="flex items-center gap-2 font-semibold text-warn">
               <KeyRound size={16} /> Kein API-Key hinterlegt
             </p>
-            <p className="mt-1 text-mute">Für die Foto-Analyse brauchst du einen eigenen Claude- oder OpenAI-Key. Er bleibt nur auf diesem Gerät.</p>
+            <p className="mt-1 text-mute">Für die {isText ? 'Berechnung aus Text' : 'Foto-Analyse'} brauchst du einen eigenen Claude- oder OpenAI-Key. Er bleibt nur auf diesem Gerät.</p>
             <Button
               size="sm"
               className="mt-3"
@@ -115,7 +125,44 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
             e.target.value = '';
           }} />
 
-        {!image ? (
+        {isText ? (
+          !meal && (
+            <div className="space-y-3">
+              <div className="relative">
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  rows={6}
+                  aria-label="Was hast du gegessen?"
+                  placeholder="z. B. 250 g Skyr mit 40 g Haferflocken und einer Banane, dazu ein Cappuccino mit Hafermilch"
+                  className="w-full resize-none rounded-2xl border border-line bg-card2 px-4 py-3 pb-16 text-base text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+                />
+                {speech.supported && (
+                  <button
+                    type="button"
+                    onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
+                    aria-label={speech.listening ? 'Spracheingabe stoppen' : 'Spracheingabe starten'}
+                    className={cx(
+                      'absolute bottom-3 right-3 flex h-12 items-center gap-2 rounded-full px-4 font-semibold active:scale-95',
+                      speech.listening ? 'animate-pulse bg-bad text-white' : 'bg-accent text-black',
+                    )}
+                  >
+                    {speech.listening ? <Square size={18} fill="currentColor" /> : <Mic size={20} />}
+                    {speech.listening ? 'Stopp' : 'Sprechen'}
+                  </button>
+                )}
+              </div>
+              {speech.listening && <p className="text-sm text-accent">Ich höre zu … erzähl einfach, was du gegessen hast.</p>}
+              {speech.error && <p className="text-xs text-warn">{speech.error}</p>}
+              <p className="text-xs text-faint">
+                Mit Mengen wird’s genauer („200 g“, „ein Esslöffel“, „große Portion“). {speech.supported ? 'Alternativ' : 'Zum Sprechen'}: Mikrofon-Taste auf der iPhone-Tastatur.
+              </p>
+              <Button variant="primary" size="lg" className="w-full" onClick={analyze} disabled={loading || !keyOk || !text.trim()} icon={loading ? <Loader2 className="animate-spin" size={20} /> : <Sparkles size={20} />}>
+                {loading ? 'KI rechnet …' : 'Kalorien berechnen'}
+              </Button>
+            </div>
+          )
+        ) : !image ? (
           <div className="grid grid-cols-2 gap-3">
             <button onClick={() => camRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-accent/40 bg-accent/5 text-accent active:scale-[0.98]">
               <Camera size={36} />
@@ -135,7 +182,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
           </div>
         )}
 
-        {image && !meal && !menu && (
+        {!isText && image && !meal && !menu && (
           <>
             <Field label="Zusatzinfo (optional)" hint={mode === 'meal' ? 'Hilft der KI: Mengen, Zutaten, Marke …' : 'z. B. „Ich will unter 700 kcal bleiben“'}>
               <TextInput value={hint} onChange={(e) => setHint(e.target.value)} placeholder={mode === 'meal' ? 'z. B. 200 g Tofu, 1 TL Öl' : 'z. B. scharf ist ok'} />
@@ -202,12 +249,17 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
             )}
             {meal.items.length > 1 && <p className="text-[11px] text-faint">Tippe eine Zutat an, um sie aus der Summe zu nehmen.</p>}
             {meal.notes && <p className="text-xs text-mute">💡 {meal.notes}</p>}
+            {isText && (
+              <button onClick={() => setMeal(null)} className="flex items-center gap-1.5 text-sm font-semibold text-accent2">
+                <RotateCcw size={14} /> Text ändern & neu berechnen
+              </button>
+            )}
             <Button
               variant="primary"
               size="lg"
               className="w-full"
               onClick={() => {
-                onResult({ name: meal.name, ...total, source: 'foto', note: includedItems.map((i) => `${i.name} (${i.amount})`).join(', ') });
+                onResult({ name: meal.name, ...total, source: isText ? 'text' : 'foto', note: includedItems.map((i) => `${i.name} (${i.amount})`).join(', ') });
               }}
             >
               Prüfen & speichern

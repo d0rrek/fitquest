@@ -260,6 +260,22 @@ export async function analyzeMealPhoto(ai: AISettings, image: PreparedImage, hin
   return { name: r.name || 'Mahlzeit', items, total: cleanMacros(r.total), confidence: r.confidence ?? 'mittel', notes: r.notes ?? '' };
 }
 
+const TEXT_NUTRITION_SYSTEM =
+  'Du bist ein präziser Ernährungsanalyst für eine Fitness-App. Der Nutzer beschreibt in eigenen Worten, was er gegessen hat – oft per Spracheingabe diktiert, ' +
+  'also mit Tipp-/Erkennungsfehlern, Umgangssprache und ausgeschriebenen Zahlen („zweihundert Gramm“). Genannte Mengen übernimmst du exakt; fehlt eine Menge, ' +
+  'nimmst du eine typische Portion an und schreibst „ca.“ davor. Bei Marken (z. B. Skyr, Proteinriegel) nutzt du typische Herstellerangaben. ' +
+  'Unterschätze Öl, Butter, Saucen und Getränke mit Kalorien nicht. Antworte ausschließlich auf Deutsch im vorgegebenen JSON-Format.';
+
+export async function analyzeMealText(ai: AISettings, text: string): Promise<MealEstimate> {
+  const prompt =
+    'Berechne die Nährwerte für diese Beschreibung. Liste jede Komponente mit Menge und Makros auf und gib die Summe an; die Summe muss der Addition der Komponenten entsprechen. ' +
+    'Wenn mehrere Mahlzeiten genannt werden, liste alle Komponenten auf und wähle einen Namen, der alles zusammenfasst.\n\n' +
+    `Beschreibung:\n"""${text.trim().slice(0, 4000)}"""`;
+  const r = await callAI<MealEstimate>(ai, { system: TEXT_NUTRITION_SYSTEM, prompt, schema: MEAL_SCHEMA, effort: 'low' });
+  const items = (r.items ?? []).map((i) => ({ name: String(i.name ?? ''), amount: String(i.amount ?? ''), ...cleanMacros(i) }));
+  return { name: r.name || 'Mahlzeit', items, total: cleanMacros(r.total), confidence: r.confidence ?? 'mittel', notes: r.notes ?? '' };
+}
+
 export async function analyzeMenu(
   ai: AISettings,
   image: PreparedImage,
@@ -326,4 +342,58 @@ export async function testConnection(ai: AISettings): Promise<string> {
     effort: 'low',
   });
   return r.message || 'Verbindung erfolgreich.';
+}
+
+// ---------------------------------------------------------------------------
+// Avatar aus Selfie
+// ---------------------------------------------------------------------------
+export interface AvatarSuggestion {
+  skin: string;
+  hairStyle: string;
+  hairColor: string;
+  beard: string;
+  glasses: string;
+  eyeColor: string;
+  build: string;
+  figure: string;
+  summary: string;
+}
+
+const hex = { type: 'string', description: 'Farbe als #rrggbb' } as const;
+
+export async function analyzeAvatarPhoto(
+  ai: AISettings,
+  image: PreparedImage,
+  options: { hairStyles: string[]; beards: string[]; glasses: string[]; skinTones: string[]; hairColors: string[]; eyeColors: string[] },
+): Promise<AvatarSuggestion> {
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['skin', 'hairStyle', 'hairColor', 'beard', 'glasses', 'eyeColor', 'build', 'figure', 'summary'],
+    properties: {
+      skin: hex,
+      hairStyle: { type: 'string', enum: options.hairStyles },
+      hairColor: hex,
+      beard: { type: 'string', enum: options.beards },
+      glasses: { type: 'string', enum: options.glasses },
+      eyeColor: hex,
+      build: { type: 'string', enum: ['schmal', 'mittel', 'breit'] },
+      figure: { type: 'string', enum: ['gerade', 'kurvig'] },
+      summary: { type: 'string', description: 'Ein kurzer freundlicher Satz, was übernommen wurde' },
+    },
+  };
+  const prompt =
+    'Der Nutzer möchte, dass sein stilisierter Comic-Avatar in einer Fitness-App ihm ähnlich sieht, und hat dafür ein Foto von sich hochgeladen. ' +
+    'Beschreibe nur sichtbare äußere Merkmale für den Avatar – keine Rückschlüsse auf Identität, Alter oder andere persönliche Eigenschaften.\n' +
+    `Hautton: wähle den ähnlichsten aus ${options.skinTones.join(', ')}.\n` +
+    `Haarfarbe: wähle die ähnlichste aus ${options.hairColors.join(', ')}.\n` +
+    `Augenfarbe: wähle die ähnlichste aus ${options.eyeColors.join(', ')} (unsicher → die erste).\n` +
+    'Frisur, Bart und Brille: die passendste Option. Statur (schmal/mittel/breit) und Körperform (gerade/kurvig) nur grob nach dem sichtbaren Oberkörper; ist er nicht zu sehen, nimm "mittel" und "gerade".';
+  return callAI<AvatarSuggestion>(ai, {
+    system: 'Du hilfst beim Gestalten eines Avatars. Antworte ausschließlich auf Deutsch im vorgegebenen JSON-Format.',
+    prompt,
+    image,
+    schema,
+    effort: 'low',
+  });
 }

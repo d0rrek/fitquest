@@ -31,7 +31,7 @@ export interface Supplement {
   timing: 'morgens' | 'mittags' | 'abends';
 }
 
-export type MealSource = 'manuell' | 'foto' | 'speisekarte' | 'rezept' | 'favorit';
+export type MealSource = 'manuell' | 'foto' | 'text' | 'speisekarte' | 'rezept' | 'favorit';
 
 export interface Meal {
   id: string;
@@ -146,13 +146,31 @@ export interface AISettings {
   openaiModel: string;
 }
 
+export type HairStyle = 'glatze' | 'buzz' | 'kurz' | 'scheitel' | 'undercut' | 'locken' | 'mittel' | 'lang' | 'zopf' | 'dutt';
+export type BeardStyle = 'keiner' | 'stoppeln' | 'kurz' | 'voll' | 'schnurrbart' | 'kinnbart';
+export type GlassesStyle = 'keine' | 'rund' | 'eckig';
+
+/** Wie der Avatar aussieht (unabhängig vom Fortschritt). */
+export interface AvatarLook {
+  skin: string;
+  hairStyle: HairStyle;
+  hairColor: string;
+  beard: BeardStyle;
+  glasses: GlassesStyle;
+  eyeColor: string;
+  build: 'schmal' | 'mittel' | 'breit';
+  figure: 'gerade' | 'kurvig';
+  shirtColor: string;
+}
+
 export interface AppSettings {
   dayStartHour: number; // Tageswechsel (für Nachtschicht), z. B. 4 = 04:00 Uhr
   restTimer: boolean;
   lastLevelSeen: number;
   lastBackupAt?: string;
   onboarded: boolean;
-  avatarSkin: number; // Index in SKIN_TONES
+  avatarSkin: number; // alt: Index in SKIN_TONES (nur noch für Migration)
+  avatarLook?: AvatarLook;
 }
 
 export interface AppState {
