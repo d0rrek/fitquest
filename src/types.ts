@@ -83,6 +83,8 @@ export interface WorkoutTemplate {
   kind: WorkoutKind;
   exerciseIds: string[];
   durationMin: number;
+  /** selbst erstelltes Workout */
+  custom?: boolean;
 }
 
 export interface SetLog {

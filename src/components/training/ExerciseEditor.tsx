@@ -13,7 +13,7 @@ export function blankExercise(category: WorkoutKind = 'push'): Exercise {
 }
 
 /** Übung anlegen/bearbeiten. Neue Übungen werden optional direkt einer Vorlage hinzugefügt. */
-export function ExerciseEditor({ open, onClose, exercise, addToTemplateId }: { open: boolean; onClose: () => void; exercise: Exercise | null; addToTemplateId?: string }) {
+export function ExerciseEditor({ open, onClose, exercise, addToTemplateId, onCreated }: { open: boolean; onClose: () => void; exercise: Exercise | null; addToTemplateId?: string; onCreated?: (id: string) => void }) {
   const { update } = useStore();
   const toast = useToast();
   const [e, setE] = useState<Exercise>(blankExercise());
@@ -27,9 +27,10 @@ export function ExerciseEditor({ open, onClose, exercise, addToTemplateId }: { o
   const save = () => {
     if (!e.name.trim()) return toast('Bitte einen Namen eingeben', 'error');
     if (e.type === 'kraft' && e.repMin > e.repMax) return toast('Wdh.-Minimum darf nicht über dem Maximum liegen', 'error');
+    const newId = `ex-${uid()}`;
     update((d) => {
       if (isNew) {
-        const id = `ex-${uid()}`;
+        const id = newId;
         d.exercises.push({ ...e, id, name: e.name.trim() });
         if (addToTemplateId) d.templates.find((t) => t.id === addToTemplateId)?.exerciseIds.push(id);
       } else {
@@ -37,6 +38,7 @@ export function ExerciseEditor({ open, onClose, exercise, addToTemplateId }: { o
         if (idx >= 0) d.exercises[idx] = { ...e, name: e.name.trim() };
       }
     });
+    if (isNew) onCreated?.(newId);
     toast(isNew ? 'Übung angelegt' : 'Übung gespeichert');
     onClose();
   };

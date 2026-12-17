@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, History, ListChecks, Moon, Play, Plus, Trash2, Trophy, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, History, Library, ListChecks, Moon, Pencil, Play, Plus, Trash2, Trophy, X } from 'lucide-react';
 import type { DateKey, Exercise, Shift } from '../types';
 import { useStore } from '../lib/store';
 import { useNav } from '../App';
@@ -7,6 +7,9 @@ import { useToast } from '../components/Toast';
 import { Button, Card, Chip, EmptyState, IconButton, PageHeader, Sheet, inputClass } from '../components/ui';
 import { ActiveWorkout } from '../components/training/ActiveWorkout';
 import { ExerciseEditor, KIND_LABEL, blankExercise } from '../components/training/ExerciseEditor';
+import { ExerciseLibrary } from '../components/training/ExerciseLibrary';
+import { WorkoutBuilder } from '../components/training/WorkoutBuilder';
+import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 import { addDays, formatDate, isoWeekKey, weekDays, weekdayShort, WEEKDAY_LONG, formatDayLabel } from '../lib/date';
 import { createSession, computePRs, exerciseHistory, fmtKg, sessionVolume, suggestNext, templateForDate, cardioMinutes } from '../lib/training';
 import { shiftFor, SHIFT_LABEL, workoutsOn } from '../lib/metrics';
@@ -24,6 +27,8 @@ export default function Training() {
   const [planOpen, setPlanOpen] = useState(false);
   const [openTpl, setOpenTpl] = useState<string | null>(null);
   const [historyDetail, setHistoryDetail] = useState<string | null>(null);
+  const [builder, setBuilder] = useState<{ id: string | null } | null>(null);
+  const [libFor, setLibFor] = useState<string | null>(null);
 
   const startWorkout = (templateId: string, date: DateKey = today) => {
     const t = state.templates.find((x) => x.id === templateId);
@@ -194,6 +199,18 @@ export default function Training() {
 
       {/* Vorlagen & Übungen */}
       <Card title="Workouts & Übungen" icon={<ListChecks size={18} />}>
+        <button
+          onClick={() => setBuilder({ id: null })}
+          className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-3 text-left active:scale-[0.99]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-black">
+            <Plus size={20} />
+          </span>
+          <span>
+            <span className="block font-semibold text-accent">Eigenes Workout erstellen</span>
+            <span className="block text-xs text-mute">Aus {EXERCISE_LIBRARY.length} Übungen der Bibliothek zusammenstellen</span>
+          </span>
+        </button>
         <div className="space-y-2">
           {state.templates.map((tpl) => {
             const isOpen = openTpl === tpl.id;
@@ -201,7 +218,10 @@ export default function Training() {
               <div key={tpl.id} className="rounded-2xl border border-line/70 bg-card2/50">
                 <button className="flex w-full items-center justify-between gap-2 p-3 text-left" onClick={() => setOpenTpl(isOpen ? null : tpl.id)} aria-expanded={isOpen}>
                   <span>
-                    <span className="block font-semibold">{tpl.name}</span>
+                    <span className="block font-semibold">
+                      {tpl.name}
+                      {tpl.custom && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[10px] font-bold text-accent">EIGENES</span>}
+                    </span>
                     <span className="block text-xs text-mute">
                       {KIND_LABEL[tpl.kind]} · {tpl.exerciseIds.length} Übungen · ~{tpl.durationMin} Min.
                     </span>
@@ -265,32 +285,20 @@ export default function Training() {
                         </div>
                       );
                     })}
-                    <div className="flex gap-2 pt-1">
-                      <select
-                        aria-label="Vorhandene Übung hinzufügen"
-                        className={cx(inputClass, 'min-h-10 flex-1 text-sm')}
-                        value=""
-                        onChange={(e) => {
-                          const id = e.target.value;
-                          if (id)
-                            update((d) => {
-                              d.templates.find((t) => t.id === tpl.id)!.exerciseIds.push(id);
-                            });
-                        }}
-                      >
-                        <option value="">+ Übung hinzufügen …</option>
-                        {state.exercises
-                          .filter((e) => !tpl.exerciseIds.includes(e.id))
-                          .map((e) => (
-                            <option key={e.id} value={e.id}>
-                              {e.name}
-                            </option>
-                          ))}
-                      </select>
-                      <Button size="sm" onClick={() => setEditEx({ ex: blankExercise(tpl.kind), templateId: tpl.id })} icon={<Plus size={16} />}>
-                        Neu
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <Button size="sm" variant="outline" onClick={() => setLibFor(tpl.id)} icon={<Library size={16} />}>
+                        Bibliothek
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditEx({ ex: blankExercise(tpl.kind === 'ganzkoerper' ? 'push' : tpl.kind), templateId: tpl.id })} icon={<Plus size={16} />}>
+                        Eigene
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setBuilder({ id: tpl.id })} icon={<Pencil size={16} />}>
+                        Bearbeiten
                       </Button>
                     </div>
+                    <Button size="sm" variant="secondary" className="w-full" onClick={() => startWorkout(tpl.id)} icon={<Play size={16} />}>
+                      Jetzt starten
+                    </Button>
                   </div>
                 )}
               </div>
@@ -404,6 +412,21 @@ export default function Training() {
       <ExerciseEditor open={editEx !== null} exercise={editEx?.ex ?? null} addToTemplateId={editEx?.templateId} onClose={() => setEditEx(null)} />
 
       <HistorySheet id={historyDetail} onClose={() => setHistoryDetail(null)} />
+
+      <WorkoutBuilder open={builder !== null} templateId={builder?.id ?? null} onClose={() => setBuilder(null)} onSaved={(id) => setOpenTpl(id)} />
+      <ExerciseLibrary
+        open={libFor !== null}
+        onClose={() => setLibFor(null)}
+        exclude={state.templates.find((t) => t.id === libFor)?.exerciseIds ?? []}
+        onPick={(ids) => {
+          const tid = libFor;
+          update((d) => {
+            const t = d.templates.find((x) => x.id === tid);
+            if (t) for (const id of ids) if (!t.exerciseIds.includes(id)) t.exerciseIds.push(id);
+          });
+          toast(`${ids.length} ${ids.length === 1 ? 'Übung' : 'Übungen'} hinzugefügt`);
+        }}
+      />
     </div>
   );
 }
