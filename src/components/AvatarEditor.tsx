@@ -160,7 +160,8 @@ export function AvatarEditor({ open, onClose }: { open: boolean; onClose: () => 
           </label>
         </div>
 
-        {/* Selfie */}
+        {/* Selfie – nur mit API-Key */}
+        {keyOk && (
         <div className="rounded-2xl border border-accent/25 bg-accent/5 p-4">
           <p className="font-semibold">Aus Foto übernehmen</p>
           <p className="mt-1 text-xs text-mute">
@@ -171,9 +172,10 @@ export function AvatarEditor({ open, onClose }: { open: boolean; onClose: () => 
               e.target.value = '';
             }} />
           <Button className="mt-3 w-full" disabled={!keyOk || loading} onClick={() => fileRef.current?.click()} icon={loading ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}>
-            {loading ? 'KI analysiert …' : keyOk ? 'Selfie aufnehmen oder wählen' : 'Nur mit API-Key (Settings → KI)'}
+            {loading ? 'KI analysiert …' : 'Selfie aufnehmen oder wählen'}
           </Button>
         </div>
+        )}
 
         <Section title="Hautton">
           <Swatches value={look.skin} colors={SKIN_TONES} onChange={(c) => set('skin', c)} label="Hautton" />

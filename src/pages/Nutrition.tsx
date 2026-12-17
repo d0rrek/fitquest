@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, PenLine, Star, Trash2, UtensilsCrossed, ChefHat, Sparkles, ScanLine, Mic } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, PenLine, Star, Trash2, UtensilsCrossed, ChefHat, Sparkles, ScanLine, Mic, ClipboardPaste } from 'lucide-react';
 import type { MealSource } from '../types';
 import { useStore } from '../lib/store';
 import { useNav } from '../App';
@@ -11,6 +11,7 @@ import { useToast } from '../components/Toast';
 import { addDays, formatDayLabel } from '../lib/date';
 import { dayTotals } from '../lib/metrics';
 import { fmt } from '../lib/util';
+import { hasKey } from '../lib/ai';
 
 const SOURCE_ICON: Record<MealSource, typeof Camera> = { foto: Camera, text: Mic, speisekarte: ScanLine, rezept: ChefHat, favorit: Star, manuell: PenLine };
 
@@ -22,10 +23,12 @@ export default function Nutrition() {
   const [form, setForm] = useState<MealDraft | null>(null);
   const [scan, setScan] = useState<ScanMode | null>(null);
   const [favOpen, setFavOpen] = useState(false);
+  const aiOn = hasKey(state.ai); // Foto, Speisekarte & Sprache gibt es nur mit API-Key
+  const openManual = () => setForm({ name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manuell' });
 
   useEffect(() => {
-    if (intent === 'scan-meal') setScan('meal');
-    else if (intent === 'scan-menu') setScan('menu');
+    if (intent === 'scan-meal') setScan(hasKey(state.ai) ? 'meal' : 'text');
+    else if (intent === 'scan-menu' && hasKey(state.ai)) setScan('menu');
     else if (intent === 'text-meal') setScan('text');
     else if (intent === 'add-meal') setForm({ name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manuell' });
     if (intent) consumeIntent();
@@ -90,32 +93,49 @@ export default function Nutrition() {
         </p>
       </Card>
 
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="primary" size="lg" className="h-20 flex-col gap-1" onClick={() => setScan('meal')}>
-            <Camera size={24} />
-            Foto scannen
-          </Button>
-          <Button size="lg" className="h-20 flex-col gap-1" onClick={() => setScan('text')}>
-            <Mic size={24} className="text-accent" />
-            Sagen / Schreiben
-          </Button>
+      {aiOn ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="primary" size="lg" className="h-20 flex-col gap-1" onClick={() => setScan('meal')}>
+              <Camera size={24} />
+              Foto scannen
+            </Button>
+            <Button size="lg" className="h-20 flex-col gap-1" onClick={() => setScan('text')}>
+              <Mic size={24} className="text-accent" />
+              Sagen / Schreiben
+            </Button>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Button className="h-16 flex-col gap-1 text-sm" onClick={() => setScan('menu')}>
+              <ScanLine size={20} className="text-accent2" />
+              Speisekarte
+            </Button>
+            <Button className="h-16 flex-col gap-1 text-sm" onClick={openManual}>
+              <PenLine size={20} className="text-accent2" />
+              Manuell
+            </Button>
+            <Button className="h-16 flex-col gap-1 text-sm" onClick={() => setFavOpen(true)}>
+              <Star size={20} className="text-carbs" />
+              Favoriten
+            </Button>
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <Button className="h-16 flex-col gap-1 text-sm" onClick={() => setScan('menu')}>
-            <ScanLine size={20} className="text-accent2" />
-            Speisekarte
+      ) : (
+        <div className="space-y-3">
+          <Button variant="primary" size="lg" className="h-20 w-full flex-col gap-1" onClick={() => setScan('text')}>
+            <ClipboardPaste size={24} />
+            Text einfügen (z. B. aus Gemini)
           </Button>
-          <Button className="h-16 flex-col gap-1 text-sm" onClick={() => setForm({ name: '', kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'manuell' })}>
-            <PenLine size={20} className="text-accent2" />
-            Manuell
-          </Button>
-          <Button className="h-16 flex-col gap-1 text-sm" onClick={() => setFavOpen(true)}>
-            <Star size={20} className="text-carbs" />
-            Favoriten
-          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button size="lg" className="h-16" onClick={openManual} icon={<PenLine size={20} className="text-accent2" />}>
+              Manuell
+            </Button>
+            <Button size="lg" className="h-16" onClick={() => setFavOpen(true)} icon={<Star size={20} className="text-carbs" />}>
+              Favoriten
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <Card title={`Mahlzeiten (${t.meals.length})`} icon={<UtensilsCrossed size={18} />}>
         {t.meals.length === 0 ? (

@@ -140,7 +140,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
       : meal.total
     : null;
 
-  const title = isText ? 'Essen beschreiben' : mode === 'meal' ? 'Mahlzeit scannen' : 'Speisekarte scannen';
+  const title = isText ? (keyOk ? 'Essen beschreiben' : 'Text einfügen') : mode === 'meal' ? 'Mahlzeit scannen' : 'Speisekarte scannen';
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -182,7 +182,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
                   onChange={(e) => setText(e.target.value)}
                   rows={6}
                   aria-label="Was hast du gegessen?"
-                  placeholder="z. B. 250 g Skyr mit 40 g Haferflocken und einer Banane, dazu ein Cappuccino mit Hafermilch"
+                  placeholder={keyOk ? 'z. B. 250 g Skyr mit 40 g Haferflocken und einer Banane, dazu ein Cappuccino mit Hafermilch' : 'Antwort aus Gemini oder ChatGPT hier einfügen – oder selbst schreiben, z. B. „Skyr (250 g): 158 kcal | 27 g Protein“'}
                   className="w-full resize-none rounded-2xl border border-line bg-card2 px-4 py-3 pb-16 text-base text-ink placeholder:text-faint focus:border-accent focus:outline-none"
                 />
                 <button
@@ -200,7 +200,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
                 >
                   <ClipboardPaste size={18} /> Einfügen
                 </button>
-                {speech.supported && (
+                {keyOk && speech.supported && (
                   <button
                     type="button"
                     onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
@@ -218,8 +218,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
               {speech.listening && <p className="text-sm text-accent">Ich höre zu … erzähl einfach, was du gegessen hast.</p>}
               {speech.error && <p className="text-xs text-warn">{speech.error}</p>}
               <p className="text-xs text-faint">
-                {keyOk ? 'Mit Mengen wird’s genauer („200 g“, „ein Esslöffel“). ' : ''}
-                Text mit fertigen Werten (z. B. aus Gemini oder ChatGPT) liest die App auch ohne KI aus.
+                {keyOk ? 'Mit Mengen wird’s genauer („200 g“, „ein Esslöffel“). Text mit fertigen Werten (z. B. aus Gemini) liest die App auch ohne KI aus.' : 'In Gemini unter der Antwort auf „Kopieren“ tippen, dann hier auf „Einfügen“.'}
               </p>
               {parsedHas && parsed && (
                 <div className="rounded-2xl border border-accent/30 bg-accent/5 p-3 text-sm">
@@ -250,7 +249,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
                 text.trim().length > 3 && (
                   <p className="rounded-2xl bg-card2 px-4 py-3 text-xs text-mute">
                     <KeyRound size={13} className="mr-1 inline" />
-                    Keine Kalorienangaben gefunden. Ohne API-Key braucht die App Text mit Werten, z. B. „Kartoffeln (235 g): 219 kcal | 5 g Protein | 47 g Kohlenhydrate | 0 g Fett“.
+                    Keine Kalorienangaben gefunden. Die App braucht Text mit Werten, z. B. „Kartoffeln (235 g): 219 kcal | 5 g Protein | 47 g Kohlenhydrate | 0 g Fett“.
                   </p>
                 )
               )}
