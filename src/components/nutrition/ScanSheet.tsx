@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles, Leaf, KeyRound, Mic, Square } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles, Leaf, KeyRound, Mic, Square, ClipboardPaste, FileText, CalendarCheck } from 'lucide-react';
 import type { DateKey } from '../../types';
 import { useStore } from '../../lib/store';
 import { useNav } from '../../App';
@@ -9,6 +9,8 @@ import { analyzeMealPhoto, analyzeMealText, analyzeMenu, hasKey, type MealEstima
 import { dayTotals } from '../../lib/metrics';
 import { cx, fmt } from '../../lib/util';
 import { useSpeechInput } from '../../lib/speech';
+import { completeMacros, parseNutritionText } from '../../lib/mealText';
+import { useToast } from '../Toast';
 import type { MealDraft } from './MealForm';
 
 export type ScanMode = 'meal' | 'menu' | 'text';
@@ -29,12 +31,57 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
   const speech = useSpeechInput(setText);
   const keyOk = hasKey(state.ai);
   const isText = mode === 'text';
+  const toast = useToast();
+  const [offline, setOffline] = useState(false);
+  const parsed = useMemo(() => (isText ? parseNutritionText(text) : null), [isText, text]);
+  const parsedHas = !!parsed && (parsed.items.length > 0 || !!parsed.mealTotal || !!parsed.dayTotal);
+
+  /** Werte aus eingefügtem Text (z. B. Gemini) direkt übernehmen – ohne KI. */
+  const takeParsed = () => {
+    if (!parsed) return;
+    speech.stop();
+    setError('');
+    const items = parsed.items.length
+      ? parsed.items.map((i) => ({ name: i.name || 'Lebensmittel', amount: i.amount, ...completeMacros(i) }))
+      : parsed.mealTotal
+        ? [{ name: parsed.title ?? 'Mahlzeit', amount: '', ...completeMacros(parsed.mealTotal) }]
+        : [];
+    if (!items.length) {
+      setOffline(true);
+      setMeal({ name: 'Tagesstand', items: [], total: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, confidence: 'hoch', notes: '' });
+      return;
+    }
+    const sum = items.reduce((a, i) => ({ kcal: a.kcal + i.kcal, protein: a.protein + i.protein, carbs: a.carbs + i.carbs, fat: a.fat + i.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    const name = items.length === 1 ? items[0].name : parsed.title ?? items.slice(0, 2).map((i) => i.name).join(' & ') + (items.length > 2 ? ' …' : '');
+    setOffline(true);
+    setExcluded(new Set());
+    setMeal({ name, items, total: sum, confidence: 'hoch', notes: '' });
+  };
+
+  const today = dayTotals(state, date);
+  const dayDiff = parsed?.dayTotal
+    ? {
+        kcal: Math.max(0, Math.round((parsed.dayTotal.kcal ?? today.kcal) - today.kcal)),
+        protein: Math.max(0, Math.round(((parsed.dayTotal.protein ?? today.protein) - today.protein) * 10) / 10),
+        carbs: Math.max(0, Math.round(((parsed.dayTotal.carbs ?? today.carbs) - today.carbs) * 10) / 10),
+        fat: Math.max(0, Math.round(((parsed.dayTotal.fat ?? today.fat) - today.fat) * 10) / 10),
+      }
+    : null;
+  const syncDay = () => {
+    if (!dayDiff) return;
+    if (dayDiff.kcal <= 0 && dayDiff.protein <= 0) {
+      toast('Schon auf Stand', 'info', 'In FitQuest ist für diesen Tag schon mindestens so viel eingetragen.');
+      return;
+    }
+    onResult({ name: 'Nachtrag (Tagesstand)', ...dayDiff, source: 'text', note: 'Differenz zum eingefügten Tagesstand' });
+  };
 
   useEffect(() => {
     if (!open) {
       setImage(null);
       setHint('');
       setText('');
+      setOffline(false);
       speech.stop();
       setMeal(null);
       setMenu(null);
@@ -63,6 +110,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
     setError('');
     try {
       if (isText) {
+        setOffline(false);
         setMeal(await analyzeMealText(state.ai, text));
         setExcluded(new Set());
       } else if (mode === 'meal' && image) {
@@ -97,7 +145,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        {!keyOk && (
+        {!keyOk && !isText && (
           <div className="rounded-2xl border border-warn/30 bg-warn/10 p-4 text-sm">
             <p className="flex items-center gap-2 font-semibold text-warn">
               <KeyRound size={16} /> Kein API-Key hinterlegt
@@ -137,6 +185,21 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
                   placeholder="z. B. 250 g Skyr mit 40 g Haferflocken und einer Banane, dazu ein Cappuccino mit Hafermilch"
                   className="w-full resize-none rounded-2xl border border-line bg-card2 px-4 py-3 pb-16 text-base text-ink placeholder:text-faint focus:border-accent focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const clip = await navigator.clipboard.readText();
+                      if (!clip.trim()) throw new Error('leer');
+                      setText((t) => (t.trim() ? `${t.trim()}\n${clip}` : clip));
+                    } catch {
+                      toast('Einfügen nicht möglich', 'error', 'Tippe lange ins Textfeld und wähle „Einsetzen“.');
+                    }
+                  }}
+                  className="absolute bottom-3 left-3 flex h-12 items-center gap-2 rounded-full bg-card3 px-4 text-sm font-semibold text-ink active:scale-95"
+                >
+                  <ClipboardPaste size={18} /> Einfügen
+                </button>
                 {speech.supported && (
                   <button
                     type="button"
@@ -155,11 +218,42 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
               {speech.listening && <p className="text-sm text-accent">Ich höre zu … erzähl einfach, was du gegessen hast.</p>}
               {speech.error && <p className="text-xs text-warn">{speech.error}</p>}
               <p className="text-xs text-faint">
-                Mit Mengen wird’s genauer („200 g“, „ein Esslöffel“, „große Portion“). {speech.supported ? 'Alternativ' : 'Zum Sprechen'}: Mikrofon-Taste auf der iPhone-Tastatur.
+                {keyOk ? 'Mit Mengen wird’s genauer („200 g“, „ein Esslöffel“). ' : ''}
+                Text mit fertigen Werten (z. B. aus Gemini oder ChatGPT) liest die App auch ohne KI aus.
               </p>
-              <Button variant="primary" size="lg" className="w-full" onClick={analyze} disabled={loading || !keyOk || !text.trim()} icon={loading ? <Loader2 className="animate-spin" size={20} /> : <Sparkles size={20} />}>
-                {loading ? 'KI rechnet …' : 'Kalorien berechnen'}
-              </Button>
+              {parsedHas && parsed && (
+                <div className="rounded-2xl border border-accent/30 bg-accent/5 p-3 text-sm">
+                  <p className="flex items-center gap-2 font-semibold text-accent">
+                    <FileText size={16} /> Werte im Text gefunden
+                  </p>
+                  <p className="mt-1 text-mute">
+                    {[
+                      parsed.items.length ? `${parsed.items.length} Lebensmittel (${fmt(parsed.items.reduce((a, i) => a + completeMacros(i).kcal, 0))} kcal)` : parsed.mealTotal ? `Mahlzeit (${fmt(completeMacros(parsed.mealTotal).kcal)} kcal)` : '',
+                      parsed.dayTotal ? `Tagesstand${parsed.dayTotal.kcal != null ? ` (${fmt(parsed.dayTotal.kcal)} kcal)` : ''}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              )}
+              {parsedHas && (
+                <Button variant="primary" size="lg" className="w-full" onClick={takeParsed} icon={<FileText size={20} />}>
+                  Werte übernehmen
+                </Button>
+              )}
+              {keyOk ? (
+                <Button variant={parsedHas ? 'secondary' : 'primary'} size="lg" className="w-full" onClick={analyze} disabled={loading || !text.trim()} icon={loading ? <Loader2 className="animate-spin" size={20} /> : <Sparkles size={20} />}>
+                  {loading ? 'KI rechnet …' : parsedHas ? 'Lieber mit KI berechnen' : 'Kalorien berechnen'}
+                </Button>
+              ) : (
+                !parsedHas &&
+                text.trim().length > 3 && (
+                  <p className="rounded-2xl bg-card2 px-4 py-3 text-xs text-mute">
+                    <KeyRound size={13} className="mr-1 inline" />
+                    Keine Kalorienangaben gefunden. Ohne API-Key braucht die App Text mit Werten, z. B. „Kartoffeln (235 g): 219 kcal | 5 g Protein | 47 g Kohlenhydrate | 0 g Fett“.
+                  </p>
+                )
+              )}
             </div>
           )
         ) : !image ? (
@@ -198,14 +292,14 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
         {/* Ergebnis Mahlzeit */}
         {meal && total && (
           <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2">
+            <div className={cx('flex items-start justify-between gap-2', offline && meal.items.length === 0 && 'hidden')}>
               <div>
                 <p className="text-lg font-bold">{meal.name}</p>
-                <p className="text-xs text-mute">Sicherheit: {meal.confidence}</p>
+                <p className="text-xs text-mute">{offline ? 'Aus deinem Text übernommen' : `Sicherheit: ${meal.confidence}`}</p>
               </div>
               <Chip color="var(--color-kcal)">{fmt(total.kcal)} kcal</Chip>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className={cx('grid grid-cols-3 gap-2 text-center', offline && meal.items.length === 0 && 'hidden')}>
               {[
                 ['Protein', total.protein, 'var(--color-protein)'],
                 ['KH', total.carbs, 'var(--color-carbs)'],
@@ -251,9 +345,30 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
             {meal.notes && <p className="text-xs text-mute">💡 {meal.notes}</p>}
             {isText && (
               <button onClick={() => setMeal(null)} className="flex items-center gap-1.5 text-sm font-semibold text-accent2">
-                <RotateCcw size={14} /> Text ändern & neu berechnen
+                <RotateCcw size={14} /> Text ändern
               </button>
             )}
+            {offline && dayDiff && parsed?.dayTotal && (
+              <div className="rounded-2xl border border-line bg-card2 p-3 text-sm">
+                <p className="flex items-center gap-2 font-semibold">
+                  <CalendarCheck size={16} className="text-accent2" /> Tagesstand im Text
+                </p>
+                <p className="tabular mt-1 text-mute">
+                  Laut Text: {fmt(parsed.dayTotal.kcal ?? 0)} kcal{parsed.dayTotal.protein != null ? ` · ${fmt(parsed.dayTotal.protein)} g Protein` : ''}
+                  <br />
+                  In FitQuest: {fmt(today.kcal)} kcal · {fmt(today.protein)} g Protein
+                </p>
+                <p className="mt-1 text-xs text-faint">
+                  {meal.items.length > 0
+                    ? 'Entweder oben die Mahlzeit speichern – oder, wenn die bisherigen Mahlzeiten von heute noch nicht in FitQuest stehen, den ganzen Tagesstand übernehmen. Es wird nur die Differenz eingetragen, nichts zählt doppelt.'
+                    : 'Trägt nur die Differenz zu dem ein, was in FitQuest schon steht – nichts zählt doppelt.'}
+                </p>
+                <Button className="mt-2 w-full" onClick={syncDay} disabled={dayDiff.kcal <= 0 && dayDiff.protein <= 0}>
+                  {dayDiff.kcal <= 0 && dayDiff.protein <= 0 ? 'Schon auf Stand' : `${meal.items.length > 0 ? 'Stattdessen Tagesstand' : 'Tagesstand'} übernehmen (+${fmt(dayDiff.kcal)} kcal)`}
+                </Button>
+              </div>
+            )}
+            {(meal.items.length > 0 || !offline) && (
             <Button
               variant="primary"
               size="lg"
@@ -264,6 +379,7 @@ export function ScanSheet({ open, mode, onClose, date, onResult }: { open: boole
             >
               Prüfen & speichern
             </Button>
+            )}
           </div>
         )}
 
