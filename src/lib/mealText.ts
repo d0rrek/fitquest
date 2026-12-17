@@ -55,6 +55,8 @@ const METRIC_LABELS: Record<string, keyof ParsedMacros> = {
 };
 const DAY_RE = /bisher|zwischenstand|tagesstand|tagesbilanz|heute insgesamt|tagessumme|stand heute|aktueller stand/i;
 const MEAL_TOTAL_RE = /^(?:gesamt|summe|insgesamt|total|zusammen)\b/i;
+/** "Abendbrot gesamt", "Summe Frühstück", "Mittag insgesamt" – Summenwort irgendwo im (kurzen) Namen */
+const NAMED_TOTAL_RE = /(?:^|[\s(–-])(?:gesamt|summe|insgesamt|total|zusammen)(?:$|[\s):])/i;
 const SKIP_RE = /tagesziel|^ziel\b|übrig|verbleibend|noch offen|restbudget|^kennzahl/i;
 const MEAL_TITLE_RE = /(frühstück|mittagessen|mittag|abendessen|abendbrot|snack|zwischenmahlzeit|nachtisch|dessert|pre-?workout|post-?workout)/i;
 
@@ -239,7 +241,7 @@ export function parseNutritionText(input: string): ParsedNutrition {
       return;
     }
     const { name, amount } = splitName(line);
-    if (MEAL_TOTAL_RE.test(name) || MEAL_TOTAL_RE.test(lower)) {
+    if (MEAL_TOTAL_RE.test(name) || MEAL_TOTAL_RE.test(lower) || NAMED_TOTAL_RE.test(name)) {
       mealTotal = { ...(mealTotal ?? {}), ...macros };
       last = null;
       return;
@@ -262,7 +264,10 @@ export function parseNutritionText(input: string): ParsedNutrition {
       return;
     }
 
-    const prose = line.length > 110 || /[.!?](\s|$)/.test(line.replace(/\d[.,]\d/g, '0')) && macroCount(macros) === 0;
+    const sentence = /[.!?](\s|$)/.test(line.replace(/\d[.,]\d/g, '0'));
+    // Erklärsätze der KI ("Damit liegst du bei rund 1.768 kcal …") sind keine Lebensmittel
+    const chatty = /\b(du|dich|dir|dein\w*|damit|liegst|hast|hättest|wärst|insgesamt|rund)\b/i.test(line);
+    const prose = line.length > 110 || (sentence && (macroCount(macros) === 0 || chatty));
     const food: ParsedFood = { name, amount, ...macros };
     candidates.push({ food, structured: macroCount(macros) > 0, prose });
     last = food;
