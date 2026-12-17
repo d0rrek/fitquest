@@ -1,9 +1,11 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import type { Tab } from './types';
 import { GameProvider, StoreProvider, useGame, useStore } from './lib/store';
 import { ToastProvider, useToast } from './components/Toast';
 import { BottomNav } from './components/BottomNav';
+import Quests from './pages/Quests';
+import { claimableCount } from './lib/questbook';
 import { Button, Sheet } from './components/ui';
 import { applyHealthRecords, clearHealthParamsFromUrl, describeRecords, readHealthFromUrl } from './lib/health';
 import { titleForLevel, UNLOCKS } from './lib/gamification';
@@ -94,6 +96,8 @@ function Shell() {
     if (missing.length) update((d) => { for (const l of missing) d.questbook.started[l] = today; });
   }, [game.level.level, state.questbook.started, today, update]);
 
+  const questsReady = useMemo(() => claimableCount(state, game.level.level, today), [state, game.level.level, today]);
+
   const newUnlocks = levelUp ? UNLOCKS.filter((u) => u.level === levelUp) : [];
 
   return (
@@ -102,6 +106,7 @@ function Shell() {
         {tab === 'dashboard' && <Dashboard flexSignal={flexSignal} />}
         {tab === 'nutrition' && <Nutrition />}
         {tab === 'training' && <Training />}
+        {tab === 'quests' && <Quests />}
         {tab === 'progress' && (
           <Suspense fallback={<p className="pt-safe py-10 text-center text-sm text-faint">Diagramme laden …</p>}>
             <Progress />
@@ -109,7 +114,7 @@ function Shell() {
         )}
         {tab === 'settings' && <Settings />}
       </div>
-      <BottomNav tab={tab} onChange={(t) => go(t)} trainingActive={!!state.activeWorkout} />
+      <BottomNav tab={tab} onChange={(t) => go(t)} trainingActive={!!state.activeWorkout} questsReady={questsReady} />
 
       <Sheet open={levelUp !== null} onClose={() => setLevelUp(null)} title="Level Up!">
         <div className="animate-pop flex flex-col items-center gap-3 py-4 text-center">

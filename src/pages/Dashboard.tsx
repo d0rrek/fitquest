@@ -5,7 +5,6 @@ import { useStore, useGame } from '../lib/store';
 import { useNav } from '../App';
 import { getLook } from '../components/avatarLook';
 import { AvatarEditor } from '../components/AvatarEditor';
-import { Questbook } from '../components/Questbook';
 import { questsForLevel, questStatus } from '../lib/questbook';
 const Avatar3D = lazy(() => import('../components/Avatar3D'));
 import { Button, Card, Chip, ProgressBar, Ring, Segmented } from '../components/ui';
@@ -38,7 +37,6 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
   const toast = useToast();
   const [healthOpen, setHealthOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [bookOpen, setBookOpen] = useState(false);
   const bookInfo = useMemo(() => {
     let open = 0;
     let ready = 0;
@@ -336,7 +334,7 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
       {/* Questbuch */}
       <button
         type="button"
-        onClick={() => setBookOpen(true)}
+        onClick={() => go('quests')}
         className={cx('flex w-full items-center gap-3 rounded-[var(--radius-card)] border p-4 text-left active:scale-[0.99]', bookInfo.ready ? 'border-accent/60 bg-accent/10' : 'border-line/70 bg-card')}
       >
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-card3 text-accent">
@@ -397,7 +395,6 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
 
       <HealthSheet open={healthOpen} onClose={() => setHealthOpen(false)} date={today} />
       <AvatarEditor open={editorOpen} onClose={() => setEditorOpen(false)} />
-      <Questbook open={bookOpen} onClose={() => setBookOpen(false)} />
     </div>
   );
 }

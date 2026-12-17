@@ -4,7 +4,7 @@ export type DateKey = string; // 'YYYY-MM-DD' (lokale Zeit, logischer Tag)
 
 export type Shift = 'frueh' | 'spaet' | 'nacht' | 'frei';
 
-export type Tab = 'dashboard' | 'nutrition' | 'training' | 'progress' | 'settings';
+export type Tab = 'dashboard' | 'nutrition' | 'training' | 'quests' | 'progress' | 'settings';
 
 export interface Profile {
   name: string;

@@ -5,7 +5,7 @@ import { questsForLevel, questStatus, type QuestArea, type QuestStatus } from '.
 import { titleForLevel } from '../lib/gamification';
 import { cx, fmt, vibrate } from '../lib/util';
 import { formatDate } from '../lib/date';
-import { Button, Chip, ProgressBar, Sheet } from './ui';
+import { Button, Chip, PageHeader, ProgressBar } from '../components/ui';
 
 const AREA: Record<QuestArea, { icon: typeof Dumbbell; label: string; color: string }> = {
   ernaehrung: { icon: UtensilsCrossed, label: 'Ernährung', color: 'var(--color-protein)' },
@@ -48,21 +48,20 @@ function QuestCard({ s, locked, onClaim }: { s: QuestStatus; locked?: boolean; o
   );
 }
 
-export function Questbook({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function QuestbookPage() {
   const { state, update, today } = useStore();
   const game = useGame();
   const level = game.level.level;
   const [showDone, setShowDone] = useState(false);
 
   const chapters = useMemo(() => {
-    if (!open) return [];
     const list = [];
     for (let l = level; l >= 1; l--) {
       const statuses = questsForLevel(l).map((qq) => questStatus(state, qq, today));
       list.push({ level: l, statuses, complete: statuses.every((x) => x.claimed) });
     }
     return list;
-  }, [open, state, today, level]);
+  }, [state, today, level]);
 
   const next = questsForLevel(level + 1).map((qq) => ({ quest: qq, value: 0, pct: 0, done: false, claimed: false }) as QuestStatus);
   const all = chapters.flatMap((c) => c.statuses);
@@ -88,8 +87,16 @@ export function Questbook({ open, onClose }: { open: boolean; onClose: () => voi
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title={<span className="flex items-center gap-2"><BookOpen size={20} className="text-accent" /> Questbuch</span>}>
-      <div className="space-y-6">
+    <div className="space-y-6 pb-4">
+      <PageHeader
+        title="Questbuch"
+        subtitle={`Kapitel ${level} · ${titleForLevel(level)}`}
+        right={
+          <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-card2 text-accent">
+            <BookOpen size={24} />
+          </span>
+        }
+      />
         <div className="rounded-2xl bg-card2 p-4">
           <div className="flex items-baseline justify-between">
             <p className="font-semibold">Level {level}</p>
@@ -154,7 +161,6 @@ export function Questbook({ open, onClose }: { open: boolean; onClose: () => voi
             )}
           </section>
         )}
-      </div>
-    </Sheet>
+    </div>
   );
 }
