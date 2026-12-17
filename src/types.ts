@@ -191,6 +191,7 @@ export interface AppState {
   activeWorkout: WorkoutSession | null;
   recipes: Recipe[];
   jokers: DateKey[]; // Tage, an denen der Schicht-Joker eingesetzt wurde
+  questbook: { started: Record<string, DateKey>; claimed: Record<string, { date: DateKey; xp: number }> };
   ai: AISettings;
   settings: AppSettings;
 }
@@ -200,7 +201,7 @@ export interface XpEntry {
   date: DateKey;
   amount: number;
   label: string;
-  category: 'meal' | 'protein' | 'workout' | 'pb' | 'supplement' | 'steps' | 'sleep' | 'challenge' | 'streak';
+  category: 'meal' | 'protein' | 'workout' | 'pb' | 'supplement' | 'steps' | 'sleep' | 'challenge' | 'streak' | 'quest';
 }
 
 export interface PRRecord {

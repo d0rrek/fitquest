@@ -3,6 +3,7 @@ import { addDays, daysBetween, isoWeekKey, weekDays } from './date';
 import { clamp, hashString } from './util';
 import { allSupplementsDone, dayTotals, firstDataDate, getDay, isStreakDay, kcalInRange, proteinReached, sleepReached, stepGoalFor } from './metrics';
 import { cardioMinutes, computePRs, doneSets, effectiveLoad, finishedSessions, latestBodyweight } from './training';
+import { questById } from './questbook';
 
 // ---------------------------------------------------------------------------
 // XP-Werte
@@ -269,6 +270,11 @@ export function challengeStatus(state: AppState, date: DateKey) {
 // ---------------------------------------------------------------------------
 export function computeXpLedger(state: AppState, today: DateKey): XpEntry[] {
   const out: XpEntry[] = [];
+
+  // Questbuch (abgeholte Quests)
+  for (const [id, c] of Object.entries(state.questbook?.claimed ?? {})) {
+    out.push({ key: `quest:${id}`, date: c.date, amount: c.xp, label: `Quest: ${questById(id)?.title ?? 'Questbuch'}`, category: 'quest' });
+  }
   const supNames = new Map(state.supplements.map((s) => [s.id, s.name]));
 
   // Mahlzeiten (max. 5 pro Tag zählen)

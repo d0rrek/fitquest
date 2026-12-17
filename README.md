@@ -33,7 +33,7 @@ Dann in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**.
 
 | Tab | Inhalt |
 |---|---|
-| **Avatar** | 3D-Avatar (drehbar, Tippen = Pose, Aussehen anpassbar – auch per KI aus einem Selfie), Level & XP, Schicht-Umschalter, Tagesringe, Quests, Supplements, Streak & Schicht-Joker, Wochen-Challenges |
+| **Avatar** | 3D-Avatar (drehbar, Tippen = Pose, Aussehen anpassbar – auch per KI aus einem Selfie), Level & XP, Schicht-Umschalter, Tagesringe, Quests, Supplements, Streak & Schicht-Joker, Wochen-Challenges, Questbuch (optionale Quests je Level für extra XP) |
 | **Ernährung** | KI-Foto-Scanner für Mahlzeiten & Speisekarten, Essen beschreiben per Text oder Sprache (KI berechnet die Nährwerte), manuelles Loggen, Favoriten, KI-Rezepte nach Rest-Makros (offline-Rezepte ohne API-Key) |
 | **Training** | Wochenplan (Mo Push · Mi Cardio · Fr Pull) mit Schicht-Konflikt-Erkennung, Workout-Logging, Pausentimer, Progressive-Overload-Vorschläge, PB-Erkennung |
 | **Fortschritt** | Gewicht + 7-Tage-Schnitt, e1RM & Volumen je Übung, Kalorien/Protein, Schritte, Schlaf, XP pro Woche (7/30/90 Tage, jeweils auch als Tabelle) |

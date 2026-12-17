@@ -26,6 +26,9 @@ export function migrate(raw: unknown): AppState {
   for (const key of ['supplements', 'exercises', 'templates', 'meals', 'workouts', 'recipes', 'jokers', 'favorites'] as const) {
     if (!Array.isArray(merged[key])) (merged as unknown as Record<string, unknown>)[key] = defaults[key];
   }
+  if (!isObject(merged.questbook)) merged.questbook = defaults.questbook;
+  merged.questbook.started ??= {};
+  merged.questbook.claimed ??= {};
   merged.version = 1;
   return merged;
 }

@@ -78,7 +78,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.meals, state.days, state.workouts, state.exercises, state.supplements, state.goals, state.jokers,
-    state.shifts, state.defaultShift, state.weekPlan, state.planOverrides, state.templates, today,
+    state.shifts, state.defaultShift, state.weekPlan, state.planOverrides, state.templates, state.questbook, today,
   ]);
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

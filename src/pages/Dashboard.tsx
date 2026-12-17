@@ -1,10 +1,12 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Check, ChevronRight, ClipboardPaste, Dumbbell, Flame, Footprints, Palette, Moon, Pill, Shield, Sparkles, Swords, Target, Trophy, Zap } from 'lucide-react';
+import { Check, ChevronRight, ClipboardPaste, Dumbbell, Flame, Footprints, Palette, BookOpen, Moon, Pill, Shield, Sparkles, Swords, Target, Trophy, Zap } from 'lucide-react';
 import type { Shift } from '../types';
 import { useStore, useGame } from '../lib/store';
 import { useNav } from '../App';
 import { getLook } from '../components/avatarLook';
 import { AvatarEditor } from '../components/AvatarEditor';
+import { Questbook } from '../components/Questbook';
+import { questsForLevel, questStatus } from '../lib/questbook';
 const Avatar3D = lazy(() => import('../components/Avatar3D'));
 import { Button, Card, Chip, ProgressBar, Ring, Segmented } from '../components/ui';
 import { HealthSheet, importFromClipboard } from '../components/HealthSheet';
@@ -36,6 +38,18 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
   const toast = useToast();
   const [healthOpen, setHealthOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const bookInfo = useMemo(() => {
+    let open = 0;
+    let ready = 0;
+    for (let l = 1; l <= game.level.level; l++)
+      for (const qq of questsForLevel(l)) {
+        const st = questStatus(state, qq, today);
+        if (st.done && !st.claimed) ready++;
+        else if (!st.claimed) open++;
+      }
+    return { open, ready };
+  }, [state, today, game.level.level]);
 
   const shift = shiftFor(state, today);
   const day = getDay(state, today);
@@ -319,6 +333,27 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
         {game.streak.todayJoker && <p className="mt-3 rounded-xl bg-accent2/10 px-3 py-2 text-sm text-accent2">Heute ist pausiert – deine Serie ist sicher. Erholung zählt auch!</p>}
       </Card>
 
+      {/* Questbuch */}
+      <button
+        type="button"
+        onClick={() => setBookOpen(true)}
+        className={cx('flex w-full items-center gap-3 rounded-[var(--radius-card)] border p-4 text-left active:scale-[0.99]', bookInfo.ready ? 'border-accent/60 bg-accent/10' : 'border-line/70 bg-card')}
+      >
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-card3 text-accent">
+          <BookOpen size={24} />
+          {bookInfo.ready > 0 && (
+            <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-extrabold text-black">{bookInfo.ready}</span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Questbuch</span>
+          <span className="block text-sm text-mute">
+            Kapitel {game.level.level} · {bookInfo.ready > 0 ? `${bookInfo.ready} Belohnung${bookInfo.ready === 1 ? '' : 'en'} abholbereit` : `${bookInfo.open} offene Quest${bookInfo.open === 1 ? '' : 's'}`}
+          </span>
+        </span>
+        <ChevronRight size={20} className="text-faint" />
+      </button>
+
       {/* Challenges */}
       <Card title="Wochen-Challenges" icon={<Trophy size={18} />} action={<span className="text-xs text-mute">neu jeden Montag</span>}>
         <div className="space-y-4">
@@ -362,6 +397,7 @@ export default function Dashboard({ flexSignal }: { flexSignal: number }) {
 
       <HealthSheet open={healthOpen} onClose={() => setHealthOpen(false)} date={today} />
       <AvatarEditor open={editorOpen} onClose={() => setEditorOpen(false)} />
+      <Questbook open={bookOpen} onClose={() => setBookOpen(false)} />
     </div>
   );
 }

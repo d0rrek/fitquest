@@ -78,6 +78,7 @@ export function createDefaultState(): AppState {
       anthropicModel: 'claude-opus-5-5',
       openaiModel: 'gpt-5-mini',
     },
+    questbook: { started: {}, claimed: {} },
     settings: { dayStartHour: 4, restTimer: true, lastLevelSeen: 1, onboarded: false, avatarSkin: 1 },
   };
 }

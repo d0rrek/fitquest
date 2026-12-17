@@ -86,6 +86,14 @@ function Shell() {
     }
   }, [game.level.level, state.settings.lastLevelSeen, update]);
 
+  // Questbuch: Kapitel bis zum aktuellen Level freischalten (Zählbeginn = heute)
+  useEffect(() => {
+    const lvl = game.level.level;
+    const missing: string[] = [];
+    for (let l = 1; l <= lvl; l++) if (!state.questbook.started[String(l)]) missing.push(String(l));
+    if (missing.length) update((d) => { for (const l of missing) d.questbook.started[l] = today; });
+  }, [game.level.level, state.questbook.started, today, update]);
+
   const newUnlocks = levelUp ? UNLOCKS.filter((u) => u.level === levelUp) : [];
 
   return (
