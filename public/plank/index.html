@@ -38,6 +38,9 @@ button:disabled{cursor:default;opacity:.45}
 .duo svg{display:block;width:100%;max-width:340px;margin:auto}
 .duo figure{margin:0;text-align:center}.duo figcaption{padding-bottom:6px;line-height:1.3;overflow-wrap:anywhere}
 .duo b{font-size:19px}.duo span{display:block;font-size:15px}
+.hp{display:flex!important;justify-content:center;gap:3px;margin:3px 0}.hp svg{width:22px;height:20px;margin:0}
+.cal u,.key i{position:relative}.k{background:repeating-linear-gradient(135deg,var(--mute) 0 3px,transparent 3px 6px)!important}
+.m::after{content:'';position:absolute;inset:3px 0;background:var(--ink);border-radius:2px}
 .floor{height:26px;background:#d99a00}
 .note{background:var(--soft);padding-block:12px}
 section{padding-block:clamp(32px,6vw,56px) 0}
@@ -60,7 +63,7 @@ section>p{color:var(--mute);margin-top:6px}
 .cal u{display:block;height:10px;border-radius:5px;background:light-dark(#dcd5c6,#46413a);overflow:hidden}
 .cal s{display:block;height:100%}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:15px}
-.key i{display:inline-block;width:22px;height:10px;border-radius:5px;margin-right:7px}
+.key i{display:inline-block;overflow:hidden;width:22px;height:10px;border-radius:5px;margin-right:7px}
 table{width:100%;border-collapse:collapse;margin-top:14px}
 th,td{padding:14px 6px;border-bottom:1px solid var(--soft);text-align:right;font-variant-numeric:tabular-nums}
 th:first-child{text-align:left;font-weight:500;padding-left:0}
@@ -84,18 +87,18 @@ input{display:block;width:100%;min-height:48px;font-size:18px;border:2px solid v
 <header class="hero"><div class="in">
  <div class="top"><h1>Plank Challenge 2027</h1><div class="who" id="who" role="group" aria-label="Wer bist du?"></div></div>
  <div class="now"><p id="lead">Lädt …</p><div class="big" id="num">–:––</div><p id="sub">&nbsp;</p>
- <div class="acts"><button class="go" id="start" disabled>Timer starten</button><button class="alt" id="full" disabled>Schon erledigt</button></div></div>
+ <div class="acts"><button class="go" id="start" disabled>Timer starten</button><button class="alt" id="full" disabled>Schon erledigt</button><button class="alt" id="ill" hidden>Heute krank</button></div></div>
  <div class="duo" id="duo"></div></div><div class="floor"></div></header>
 <div class="note" id="note" hidden><div class="in" id="notet" role="status"></div></div>
 <main class="in">
 <section><h2>Jeden Monat eine Minute mehr</h2><p>Die Säulen füllen sich mit jeder geplankten Minute. Tipp auf einen Monat für die Tage.</p><div class="stairs" id="stairs"></div></section>
 <section><div class="mh"><h2 id="mt"></h2><div><button id="prev" aria-label="Voriger Monat">‹</button><button id="next" aria-label="Nächster Monat">›</button></div></div><p id="ms"></p><div class="cal" id="cal"></div><div class="key" id="key"></div></section>
-<section><h2>Im Vergleich</h2><div id="cmp"></div></section>
+<section><h2>Im Vergleich</h2><p>Jeder hat 3 Leben fürs ganze Jahr. Ein verpasster Tag kostet eins, ein Kranktag nicht. Beim vierten verpassten Tag ist die Challenge verloren.</p><div id="cmp"></div></section>
 </main>
 <footer class="in acts" style="justify-content:start;margin:0 auto"><button id="share">Link zum Teilen kopieren</button><button id="names">Namen ändern</button></footer>
 <dialog id="dc"><form id="fc"><h2>Neue Challenge</h2><p>Wer macht mit? Danach bekommst du einen Link für euch beide. Hast du schon einen bekommen, öffne einfach den.</p><div class="f"><label>Rot<input id="ca" maxlength="16" required></label><label>Blau<input id="cb" maxlength="16" required></label></div><div class="bt"><button class="pr">Challenge starten</button></div></form></dialog>
 <dialog id="dw"><h2>Wer bist du?</h2><p>Damit deine Zeiten bei dir landen. Oben kannst du jederzeit wechseln.</p><div class="bt" id="pick"></div></dialog>
-<dialog id="dd"><form id="fd"><h2 id="dt"></h2><p id="dg"></p><div class="f"><label>Minuten<input id="im" type="number" inputmode="numeric" min="0" max="180"></label><label>Sekunden<input id="is" type="number" inputmode="numeric" min="0" max="59"></label></div><div class="bt"><button class="pr" type="button" id="dfull">Ganzes Ziel geschafft</button><button type="submit">Eingegebene Zeit speichern</button><button type="button" id="ddel">Eintrag löschen</button><button type="button" data-x>Abbrechen</button></div></form></dialog>
+<dialog id="dd"><form id="fd"><h2 id="dt"></h2><p id="dg"></p><div class="f"><label>Minuten<input id="im" type="number" inputmode="numeric" min="0" max="180"></label><label>Sekunden<input id="is" type="number" inputmode="numeric" min="0" max="59"></label></div><div class="bt"><button class="pr" type="button" id="dfull">Ganzes Ziel geschafft</button><button type="submit">Eingegebene Zeit speichern</button><button type="button" id="dill"></button><button type="button" id="ddel">Eintrag löschen</button><button type="button" data-x>Abbrechen</button></div></form></dialog>
 <dialog id="dn"><form id="fn"><h2>Namen ändern</h2><div class="f"><label>Rot<input id="na" maxlength="16" required></label><label>Blau<input id="nb" maxlength="16" required></label></div><div class="bt"><button class="pr">Speichern</button><button type="button" data-x>Abbrechen</button></div></form></dialog>
 <div id="run" role="dialog" aria-modal="true" aria-label="Plank-Timer" hidden><div id="fill"></div><div><p id="rmsg" role="status"></p><div class="big" id="clock"></div><div class="acts"><button class="go" id="rp">Pause</button><button class="alt" id="rs">Zeit speichern</button><button class="alt" id="rx">Verwerfen</button></div></div></div>
 <div id="toast" role="status" hidden></div>
@@ -111,16 +114,20 @@ const dur=s=>s<3600?mmss(s)+' min':Math.floor(s/3600)+' h '+Math.floor(s%3600/60
 const days=[];for(let m=1;m<=12;m++)for(let d=1;d<=dim(m);d++)days.push(iso(Y,m,d));
 const nice=d=>new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-let es=null,live=false,log={},ready=false,names={a:'Rot',b:'Blau'},me=ls.get('plank-me'),sel=0,shown=today(),sheet=null,t=null,ctx=null,lock=null,busy=false,tt;
+let es=null,live=false,log={},ill={},LIVES=3,ready=false,names={a:'Rot',b:'Blau'},me=ls.get('plank-me'),sel=0,shown=today(),sheet=null,t=null,ctx=null,lock=null,busy=false,tt;
 if(!P.includes(me))me=null;
 const sec=(p,d)=>log[p+'_'+d]||0,ok=(p,d)=>sec(p,d)>=goal(d);
+const sick=(p,d)=>!!ill[p+'_'+d]&&!ok(p,d),miss=(p,d)=>d<today()&&!ok(p,d)&&!sick(p,d);
+// Krank wird als halbe Sekunde mitgespeichert (60.5 = 1 Minute geplankt, dann krank). So bleiben die Datenbank-Regeln unverändert.
+const take=(id,v)=>{const s=Math.floor(v||0);if(s>0)log[id]=s;else delete log[id];if(v%1===.5)ill[id]=1;else delete ill[id]};
 const can=()=>ready&&me;
 const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4000)};
 const note=s=>{$('note').hidden=!s;$('notet').textContent=s||''};
-function stats(p){const n=today();let run=0,best=0,done=0,sum=0,cur=0;
- for(const d of days){sum+=sec(p,d);if(ok(p,d)){done++;run++;best=Math.max(best,run)}else run=0;}
- for(let i=days.filter(d=>d<=n).length-1,f=true;i>=0;i--){if(ok(p,days[i]))cur++;else if(!(f&&days[i]===n))break;f=false}
- return{cur,best,done,sum}}
+function stats(p){const n=today();let run=0,best=0,done=0,sum=0,cur=0,lost=0,sk=0;
+ for(const d of days){sum+=sec(p,d);if(miss(p,d))lost++;if(sick(p,d)){sk++;continue}if(ok(p,d)){done++;run++;best=Math.max(best,run)}else run=0;}
+ for(let i=days.filter(d=>d<=n).length-1,f=true;i>=0;i--){if(sick(p,days[i])){f=false;continue}if(ok(p,days[i]))cur++;else if(!(f&&days[i]===n))break;f=false}
+ return{cur,best,done,sum,sk,lost,left:Math.max(0,LIVES-lost)}}
+const hearts=n=>`<span class="hp" role="img" aria-label="${n} von ${LIVES} Leben">${Array.from({length:LIVES},(_,i)=>`<svg viewBox="0 0 24 22"><path d="M12 20C4 14 2 10 2 7a5 5 0 0 1 10-1.500a5 5 0 0 1 10 1.500c0 3-2 7-10 13z" fill="${i<n?'#1c1a17':'none'}" stroke="#1c1a17" stroke-width="2" stroke-linejoin="round"/></svg>`).join('')}</span>`;
 // Planken = Tagesziel geschafft, liegen = noch offen
 function fig(p,up){const c=p==='a'?'#dc2f18':'#1f4fd8',sk='#f3b48c',h=p==='b';
  const L=(d,s,w)=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -141,18 +148,20 @@ function draw(){
  else{const g=goal(n),s=me?sec(me,n):0,r=Math.max(0,g-s);
   $('lead').textContent=!ready?'Dein Ziel heute':r?(s?`Schon ${mmss(s)} geschafft, es fehlen noch`:'Dein Ziel heute'):'Für heute geschafft';
   $('num').textContent=mmss(r||s);$('sub').textContent=r?'Du kannst die Zeit auf mehrere Sätze aufteilen.':g%3600===0||n.slice(8)<dim(+n.slice(5,7))?'Morgen wieder.':n.endsWith('12-31')?'Das war der letzte Tag!':'Ab morgen eine Minute mehr.';
-  $('start').textContent=s?'Weiter planken':'Timer starten';$('start').hidden=$('full').hidden=!r;$('start').disabled=$('full').disabled=!can()}
+  $('start').textContent=s?'Weiter planken':'Timer starten';$('start').hidden=$('full').hidden=!r;$('start').disabled=$('full').disabled=!can();
+  const k=me&&sick(me,n);if(k){$('lead').textContent='Heute krank, gute Besserung!';$('num').textContent='Pause';$('sub').textContent='Kostet kein Leben, und deine Serie bleibt stehen.';$('start').hidden=$('full').hidden=true}
+  $('ill').hidden=!can()||!r;$('ill').textContent=k?'Doch nicht krank':'Heute krank'}
  const st={a:stats('a'),b:stats('b')};
- $('duo').innerHTML=P.map(p=>{const s=sec(p,n);return `<figure><figcaption><b>${esc(names[p])}</b><span>${pre?'wärmt sich auf':post?st[p].done+' Tage geschafft':!ready?'&nbsp;':ok(p,n)?`geschafft, Serie ${st[p].cur} ${st[p].cur===1?'Tag':'Tage'}`:s?`${mmss(s)} von ${mmss(goal(n))}`:'heute noch offen'}</span></figcaption>${fig(p,pre||post||ok(p,n))}</figure>`}).join('');
+ $('duo').innerHTML=P.map(p=>{const s=sec(p,n);return `<figure><figcaption><b>${esc(names[p])}</b>${hearts(ready?st[p].left:LIVES)}<span>${pre?'wärmt sich auf':post?st[p].done+' Tage geschafft':!ready?'&nbsp;':st[p].lost>LIVES?'Challenge verloren':sick(p,n)?'krank, setzt aus':ok(p,n)?`geschafft, Serie ${st[p].cur} ${st[p].cur===1?'Tag':'Tage'}`:s?`${mmss(s)} von ${mmss(goal(n))}`:'heute noch offen'}</span></figcaption>${fig(p,pre||post||ok(p,n))}</figure>`}).join('');
  $('stairs').innerHTML=M.map((m,i)=>{const pc=p=>{let s=0;for(let d=1;d<=dim(i+1);d++)s+=Math.min((i+1)*60,sec(p,iso(Y,i+1,d)));return s/(dim(i+1)*(i+1)*60)*100};
   const v=P.map(pc);return `<button id="s${i+1}" data-m="${i+1}" aria-pressed="${sel===i+1}" aria-label="${m}, ${i+1} Minuten täglich, ${P.map((p,j)=>esc(names[p])+' '+Math.round(v[j])+' Prozent').join(', ')}">${i+1}<i style="height:${(i+1)*15}px">${P.map((p,j)=>`<u><s class="${p}" style="height:${v[j]}%"></s></u>`).join('')}</i><em>${m.slice(0,3)}</em></button>`}).join('');
  $('mt').textContent=M[sel-1];$('ms').textContent=`${sel} ${sel===1?'Minute':'Minuten'} täglich. Tipp auf einen Tag, um deine Zeit einzutragen oder zu ändern.`;
  $('prev').disabled=sel===1;$('next').disabled=sel===12;
  let c=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<span>${x}</span>`).join('');
- for(let d=1;d<=dim(sel);d++){const k=iso(Y,sel,d);c+=`<button id="c${k}" data-d="${k}" class="${k===n?'t':''}" ${d===1?`style="grid-column:${(new Date(Y,sel-1,1).getDay()+6)%7+1}"`:''} ${k>n?'disabled':''} aria-label="${nice(k)}, ${P.map(p=>esc(names[p])+' '+mmss(sec(p,k))).join(', ')}">${d}<i>${P.map(p=>`<u><s class="${p}" style="width:${Math.min(100,sec(p,k)/goal(k)*100)}%"></s></u>`).join('')}</i></button>`}
- $('cal').innerHTML=c;$('key').innerHTML=P.map(p=>`<span><i class="${p}"></i>${esc(names[p])}</span>`).join('');
+ for(let d=1;d<=dim(sel);d++){const k=iso(Y,sel,d);c+=`<button id="c${k}" data-d="${k}" class="${k===n?'t':''}" ${d===1?`style="grid-column:${(new Date(Y,sel-1,1).getDay()+6)%7+1}"`:''} ${k>n?'disabled':''} aria-label="${nice(k)}, ${P.map(p=>esc(names[p])+' '+(sick(p,k)?'krank':miss(p,k)?'verpasst':mmss(sec(p,k)))).join(', ')}">${d}<i>${P.map(p=>`<u class="${sick(p,k)?'k':miss(p,k)?'m':''}"><s class="${p}" style="width:${Math.min(100,sec(p,k)/goal(k)*100)}%"></s></u>`).join('')}</i></button>`}
+ $('cal').innerHTML=c;$('key').innerHTML=P.map(p=>`<span><i class="${p}"></i>${esc(names[p])}</span>`).join('')+'<span><i class="m"></i>verpasst</span><span><i class="k"></i>krank</span>';
  const row=(l,g)=>`<tr><th scope="row">${l}</th>${P.map(p=>`<td>${ready?g(st[p]):'–'}</td>`).join('')}</tr>`;
- $('cmp').innerHTML=`<table><thead><tr><th></th>${P.map(p=>`<th class="c${p}">${esc(names[p])}</th>`).join('')}</tr></thead><tbody>${row('Aktuelle Serie',s=>s.cur)}${row('Längste Serie',s=>s.best)}${row('Tage geschafft',s=>s.done)}${row('Zeit gesamt',s=>dur(s.sum))}</tbody></table>`;
+ $('cmp').innerHTML=`<table><thead><tr><th></th>${P.map(p=>`<th class="c${p}">${esc(names[p])}</th>`).join('')}</tr></thead><tbody>${row('Leben übrig',s=>s.left)}${row('Aktuelle Serie',s=>s.cur)}${row('Längste Serie',s=>s.best)}${row('Tage geschafft',s=>s.done)}${row('Kranktage',s=>s.sk)}${row('Zeit gesamt',s=>dur(s.sum))}</tbody></table>`;
  $('names').disabled=$('share').disabled=!ready;
  if(f&&document.activeElement===document.body)$(f)?.focus({preventScroll:true});
 }
@@ -162,7 +171,7 @@ const KEY=/^#([A-Za-z0-9_-]{20,64})$/,base=()=>(window.PLANK_DB||DB_URL).replace
 let key=location.hash.match(KEY)?.[1]||null;
 async function put(path,v){const r=await fetch(`${base()}/rooms/${key}/${path}.json?print=silent`,{method:v==null?'DELETE':'PUT',body:v==null?undefined:JSON.stringify(v),signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error(r.status)}
 async function save(p,d,s){if(busy)return false;busy=true;const id=p+'_'+d;
- try{await put('days/'+id,s>0?s:null);if(s>0)log[id]=s;else delete log[id];draw();return true}
+ try{await put('days/'+id,s>0?s:null);take(id,s);draw();return true}
  catch{toast('Das Speichern hat nicht geklappt. Hast du Internet?');return false}
  finally{busy=false}}
 // Timer: rechnet mit der Uhrzeit, läuft also auch bei gesperrtem Bildschirm richtig weiter
@@ -195,10 +204,12 @@ $('full').onclick=async()=>{const n=today();if(await save(me,n,goal(n)))toast('E
 for(const i of['who','pick'])$(i).onclick=e=>{const p=e.target.closest('[data-p]')?.dataset.p;if(p)setMe(p)};
 $('stairs').onclick=e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(m){sel=+m;draw()}};
 $('prev').onclick=()=>{sel--;draw()};$('next').onclick=()=>{sel++;draw()};
-function openDay(d,m,s){sheet=d;$('dt').textContent=nice(d);$('dg').textContent=`${names[me]}, Ziel ${mmss(goal(d))}`;const v=sec(me,d);$('im').value=m??Math.floor(v/60);$('is').value=s??v%60;$('ddel').hidden=!v;$('dd').showModal()}
+function openDay(d,m,s){sheet=d;$('dt').textContent=nice(d);$('dg').textContent=`${names[me]}, Ziel ${mmss(goal(d))}`;const v=sec(me,d);$('im').value=m??Math.floor(v/60);$('is').value=s??v%60;$('ddel').hidden=!v;$('dill').hidden=ok(me,d);$('dill').textContent=sick(me,d)?'Doch nicht krank':'Krank, ausgesetzt';$('dd').showModal()}
 $('cal').onclick=e=>{const d=e.target.closest('[data-d]')?.dataset.d;if(!d)return;if(!me)return $('dw').showModal();if(!can())return toast('Die Daten sind noch nicht geladen.');openDay(d)};
 const daySave=async s=>{if(await save(me,sheet,s))$('dd').close()};
 $('dfull').onclick=()=>daySave(Math.max(goal(sheet),sec(me,sheet)));$('ddel').onclick=()=>daySave(0);
+const flip=d=>sec(me,d)+(sick(me,d)?0:.5);$('dill').onclick=()=>daySave(flip(sheet));
+$('ill').onclick=()=>{const n=today();save(me,n,flip(n))};
 $('fd').onsubmit=e=>{e.preventDefault();daySave(Math.max(0,Math.round((+$('im').value||0)*60+(+$('is').value||0))))};
 $('dd').onclose=()=>sheet=null;
 $('names').onclick=()=>{$('na').value=names.a;$('nb').value=names.b;$('dn').showModal()};
@@ -222,14 +233,14 @@ function connect(){es?.close();if(!base()){note('Die Datenbank ist noch nicht ei
  const got=merge=>e=>{clearTimeout(slow);live=true;const m=JSON.parse(e.data);apply(m.path,m.data,merge);
   if(!data.names){ready=false;note('Zu diesem Link gibt es keine Challenge. Ist er vollständig?');draw();return}
   ls.set('plank-key',key);note('');for(const p of P)if(typeof data.names[p]==='string')names[p]=data.names[p];
-  log={};for(const k in data.days||{}){const s=data.days[k];if(Number.isFinite(s)&&s>0)log[k]=Math.floor(s)}
+  log={};ill={};for(const k in data.days||{}){const s=data.days[k];if(Number.isFinite(s)&&s>0)take(k,s)}
   ready=true;draw();if(!me&&!$('dw').open)$('dw').showModal()};
  es.addEventListener('put',got(false));es.addEventListener('patch',got(true));
  es.onerror=()=>{live=false;if(ready)note('Keine Verbindung. Der Stand ist vielleicht nicht aktuell.')};
 }
 const retry=()=>{if(key&&es?.readyState===2)connect()};
 addEventListener('online',retry);document.addEventListener('visibilitychange',()=>{if(!document.hidden)retry()});setInterval(retry,15000);
-addEventListener('hashchange',()=>{const k=location.hash.match(KEY)?.[1];if(k&&k!==key&&!t){key=k;data={};log={};ready=false;$('dc').open&&$('dc').close();connect()}});
+addEventListener('hashchange',()=>{const k=location.hash.match(KEY)?.[1];if(k&&k!==key&&!t){key=k;data={};log={};ill={};ready=false;$('dc').open&&$('dc').close();connect()}});
 // Ohne Schlüssel im Link: die zuletzt auf diesem Gerät geöffnete Challenge nehmen
 if(!key&&!location.hash){const k=ls.get('plank-key');if(k&&KEY.test('#'+k)){key=k;history.replaceState(null,'','#'+k)}}
 sel=today().startsWith(Y+'-')?+today().slice(5,7):today()<Y+''?1:12;draw();connect();
