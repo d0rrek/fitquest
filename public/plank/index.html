@@ -219,7 +219,7 @@ $('fc').onsubmit=async e=>{e.preventDefault();const a=$('ca').value.trim(),b=$('
  key=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>(x%36).toString(36)).join('');
  try{await put('names',{a,b});history.replaceState(null,'','#'+key);ls.set('plank-key',key);$('dc').close();connect()}catch{key=null;toast('Das hat nicht geklappt. Hast du Internet?')}};
 $('share').onclick=async()=>{const u=location.href;try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({title:document.title,url:u});else{await navigator.clipboard.writeText(u);toast('Link kopiert. Schick ihn nur deinem Plank-Partner.')}}catch(e){if(e?.name!=='AbortError')toast('Kopier den Link bitte aus der Adresszeile.')}};
-let data={};
+let data={},gone;
 // Firebase schickt Änderungen als {path, data}, relativ zum Raum
 function apply(path,v,merge){const ks=path.split('/').filter(Boolean);
  if(merge){for(const k in v)apply(path+'/'+k,v[k]);return}
@@ -236,9 +236,10 @@ function connect(){es?.close();if(!base()){note('Die Datenbank ist noch nicht ei
   log={};ill={};for(const k in data.days||{}){const s=data.days[k];if(Number.isFinite(s)&&s>0)take(k,s)}
   ready=true;draw();if(!me&&!$('dw').open)$('dw').showModal()};
  es.addEventListener('put',got(false));es.addEventListener('patch',got(true));
- es.onerror=()=>{live=false;if(ready)note('Keine Verbindung. Der Stand ist vielleicht nicht aktuell.')};
+ // Beim App-Wechsel kappt das Handy die Verbindung kurz: erst melden, wenn sie wegbleibt
+ es.onerror=()=>{live=false;clearTimeout(gone);gone=setTimeout(()=>{if(!live&&ready)note('Keine Verbindung. Der Stand ist vielleicht nicht aktuell.')},8000)};
 }
-const retry=()=>{if(key&&es?.readyState===2)connect()};
+const retry=()=>{if(key&&es&&!live&&!document.hidden)connect()};
 addEventListener('online',retry);document.addEventListener('visibilitychange',()=>{if(!document.hidden)retry()});setInterval(retry,15000);
 addEventListener('hashchange',()=>{const k=location.hash.match(KEY)?.[1];if(k&&k!==key&&!t){key=k;data={};log={};ill={};ready=false;$('dc').open&&$('dc').close();connect()}});
 // Ohne Schlüssel im Link: die zuletzt auf diesem Gerät geöffnete Challenge nehmen
