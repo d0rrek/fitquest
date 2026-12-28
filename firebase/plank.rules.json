@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "$room.length >= 20",
+        "names": {
+          ".write": "$room.length >= 20",
+          ".validate": "newData.hasChildren(['a', 'b'])",
+          "$n": {
+            ".validate": "($n === 'a' || $n === 'b') && newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+          }
+        },
+        "days": {
+          "$day": {
+            ".write": "$room.length >= 20 && root.child('rooms').child($room).child('names').exists()",
+            ".validate": "$day.matches(/^[ab]_2027-[0-9][0-9]-[0-9][0-9]$/) && newData.isNumber() && newData.val() > 0 && newData.val() <= 86400"
+          }
+        }
+      }
+    }
+  }
+}

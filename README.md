@@ -89,7 +89,21 @@ fitquest/
     └── pages/                 Dashboard, Nutrition, Training, Progress, Settings
 ```
 
+## Plank-Challenge
+
+`public/plank/` ist eine eigenständige Seite (`https://<name>.github.io/fitquest/plank/`): ein gemeinsamer Tracker für zwei, mit Timer, Kalender und Vergleich.
+Der Stand liegt in einer Firebase Realtime Database. Einrichtung:
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen, dann eine **Realtime Database** im gesperrten Modus erstellen.
+2. Den Inhalt von `firebase/plank.rules.json` unter *Regeln* einfügen und veröffentlichen.
+3. Die Adresse der Datenbank in `public/plank/index.html` bei `DB_URL` eintragen.
+
+Der Schlüssel zur Challenge steht nur im Link hinter dem `#`. Wer den Link hat, kann mitlesen und eintragen – also nicht öffentlich posten.
+
 ## Datenschutz
+
+Dieser Abschnitt gilt für FitQuest selbst, nicht für die Plank-Challenge.
+
 
 Kein Server, kein Tracking, keine Blutwerte. Daten liegen ausschließlich im Browser-Speicher des Geräts.
 Nur bei aktiver KI-Nutzung geht das jeweilige Foto bzw. der Rezept-Kontext direkt an den von dir gewählten Anbieter.
