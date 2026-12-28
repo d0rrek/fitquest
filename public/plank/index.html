@@ -230,14 +230,14 @@ function connect(){es?.close();if(!base()){note('Die Datenbank ist noch nicht ei
  if(!key){$('dc').showModal();return}
  const slow=setTimeout(()=>{if(!live)note('Keine Verbindung. Sobald du wieder Internet hast, geht es weiter.')},10000);
  es=new EventSource(`${base()}/rooms/${key}.json`);
- const got=merge=>e=>{clearTimeout(slow);live=true;const m=JSON.parse(e.data);apply(m.path,m.data,merge);
+ const got=merge=>e=>{clearTimeout(slow);clearTimeout(gone);gone=null;live=true;const m=JSON.parse(e.data);apply(m.path,m.data,merge);
   if(!data.names){ready=false;note('Zu diesem Link gibt es keine Challenge. Ist er vollständig?');draw();return}
   ls.set('plank-key',key);note('');for(const p of P)if(typeof data.names[p]==='string')names[p]=data.names[p];
   log={};ill={};for(const k in data.days||{}){const s=data.days[k];if(Number.isFinite(s)&&s>0)take(k,s)}
   ready=true;draw();if(!me&&!$('dw').open)$('dw').showModal()};
  es.addEventListener('put',got(false));es.addEventListener('patch',got(true));
  // Beim App-Wechsel kappt das Handy die Verbindung kurz: erst melden, wenn sie wegbleibt
- es.onerror=()=>{live=false;clearTimeout(gone);gone=setTimeout(()=>{if(!live&&ready)note('Keine Verbindung. Der Stand ist vielleicht nicht aktuell.')},8000)};
+ es.onerror=()=>{live=false;gone??=setTimeout(()=>{gone=null;if(!live&&ready)note('Keine Verbindung. Der Stand ist vielleicht nicht aktuell.')},8000)};
 }
 const retry=()=>{if(key&&es&&!live&&!document.hidden)connect()};
 addEventListener('online',retry);document.addEventListener('visibilitychange',()=>{if(!document.hidden)retry()});setInterval(retry,15000);
